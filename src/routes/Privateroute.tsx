@@ -1,3 +1,4 @@
+import { canSignIn } from "../emailPolicy";
 import { Navigate, useLocation } from "react-router";
 import useAuth from "../hooks/useAuth";
 import React from "react";
@@ -7,7 +8,7 @@ const PrivateRoute = ({ children }:{children:React.ReactNode}) => {
   const location = useLocation();
 
   if (loading) return <span>Loading...</span>;
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!canSignIn(user)) return <Navigate to="/login" state={{ from: location }} replace />;
   return children;
 };
 

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import axios from "axios";
+import { api as axios } from "../../api";
 import { toast } from "react-hot-toast";
 
 const MakeAnnouncement = () => {
@@ -15,7 +15,7 @@ const MakeAnnouncement = () => {
     }
 
     try {
-      const res = await axios.post("https://blockwise-server.vercel.app/announcements", {
+      const res = await axios.post("/announcements", {
         title,
         description,
       });
@@ -27,7 +27,7 @@ const MakeAnnouncement = () => {
       } else {
         toast.error("Something went wrong");
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to post announcement");
     }
   };

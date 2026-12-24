@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { api as axios } from "../../api";
 import { toast } from "react-hot-toast";
 import { Agreement } from "../../types";
 
 interface DecisionParams{
   id:string;
-  email:string;
   accepted:boolean;
 }
 
@@ -14,7 +13,7 @@ const AgreementRequests = () => {
 
   useEffect(() => {
     // Fetch all pending agreements
-    axios.get("https://blockwise-server.vercel.app/api/agreements/pending")
+    axios.get("/api/agreements/pending")
       .then(res => {
         setRequests(res.data || []);
       })
@@ -23,11 +22,10 @@ const AgreementRequests = () => {
       });
   }, []);
 
-  const handleDecision = async ({ id, email, accepted }: DecisionParams) => {
-    console.log("Sending ID:", id);
+  const handleDecision = async ({ id, accepted }: DecisionParams) => {
+
     try {
-      const { data } = await axios.patch(`https://blockwise-server.vercel.app/api/agreements/respond/${id}`, {
-        email,
+      const { data } = await axios.patch(`/agreements/respond/${id}`, {
         accepted,
       });
 
@@ -37,8 +35,7 @@ const AgreementRequests = () => {
       } else {
         toast.error(data.message || "Something went wrong");
       }
-    } catch (error) {
-      console.error("Agreement error:", error);
+    } catch {
       toast.error("Failed to process the request");
     }
   };
@@ -71,8 +68,8 @@ const AgreementRequests = () => {
                 <tr key={req._id}>
                   <td>{req.name}</td>
                   <td>{req.email}</td>
-                  <td>{req.floorNo}</td>
-                  <td>{req.blockName}</td>
+                  <td>{req.floor ?? req.floorNo}</td>
+                  <td>{req.block ?? req.blockName}</td>
                   <td>{req.apartmentNo}</td>
                   <td>{req.rent}</td>
                   <td>{new Date(parseInt(req._id!.substring(0, 8), 16) * 1000).toLocaleDateString()}</td>
@@ -81,7 +78,7 @@ const AgreementRequests = () => {
 
                     <button
                       onClick={() =>
-                        handleDecision({ id: req._id!, email: req.email, accepted: true })
+                        handleDecision({ id: req._id!, accepted: true })
                       }
                       className="btn btn-sm btn-success"
                     >
@@ -89,7 +86,7 @@ const AgreementRequests = () => {
                     </button>
                     <button
                       onClick={() =>
-                        handleDecision({ id: req._id!, email: req.email, accepted: false })
+                        handleDecision({ id: req._id!, accepted: false })
                       }
                       className="btn btn-sm btn-error"
                     >

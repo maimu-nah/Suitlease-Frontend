@@ -1,80 +1,73 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
-import { useNavigate } from "react-router";
-import toast from "react-hot-toast";
-import Swal from "sweetalert2";
-import useAuth from "../../hooks/useAuth";
+import { publicApi } from "../../api";
+import { useSearchParams } from "react-router";
+import { blocks, floors } from "./options";
+import useAgreementApplication from "../../hooks/useAgreementApplication";
 import { Apartment, ApartmentResponse } from "../../types";
 
 const Apartments = () => {
-  const { user } = useAuth();
-  const navigate = useNavigate();
+  const handleAgreement = useAgreementApplication();
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [minRent, setMinRent] = useState("");
-  const [maxRent, setMaxRent] = useState("");
-  const [refreshRole, setRefreshRole] = useState(0);
+  const [filters, setFilters] = useSearchParams();
+  const [minRent, setMinRent] = useState(filters.get("minRent") ?? "");
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   const limit = 6;
 
   useEffect(() => {
-    const query: Record<string, string | number>= { page, limit };
-    if (minRent && maxRent) {
-      query.minRent = minRent;
-      query.maxRent = maxRent;
+    const controller = new AbortController();
+    setState("loading");
+    const query: Record<string, string | number> = { page, limit };
+    for (const key of ["minRent", "maxRent", "block", "floor"]) {
+      const value = filters.get(key);
+      if (value) query[key] = value;
     }
 
-    axios
-      .get<ApartmentResponse>("https://blockwise-server.vercel.app/apartments", { params: query })
+    publicApi
+      .get<ApartmentResponse>("/apartments", { params: query, signal: controller.signal })
       .then((res) => {
+        if (controller.signal.aborted) return;
         setApartments(res.data.apartments);
         setTotal(res.data.total);
+        setState("ready");
       })
-      .catch((err) => console.error(err));
-  }, [page, minRent, maxRent, refreshRole]);
+      .catch(() => {
+        if (!controller.signal.aborted) setState("error");
+      });
+    return () => controller.abort();
+  }, [page, filters]);
 
   const totalPages = Math.ceil(total / limit);
-
-  const handleAgreement = async (apartment: Apartment) => {
-    if (!user) {
-      toast.error("Please login first to apply.");
-      navigate("/login");
-      return;
-    }
-
-    const agreementData = {
-      email: user.email,
-      name: user.displayName || user.email,
-      apartmentNo: apartment.apartmentNo,
-      floorNo: apartment.floorNo,
-      blockName: apartment.blockName,
-      rent: apartment.rent,
-    };
-
-    try {
-      const response = await axios.post("https://blockwise-server.vercel.app/api/agreements", agreementData);
-      if (response.data.insertedId) {
-        Swal.fire({
-          icon: "success",
-          title: "Application sent!",
-          text: "Your agreement application is now pending.",
-        });
-        setRefreshRole((prev) => prev + 1); // refresh user role
-      }
-    } catch (error) {
-      const err=error as {response?: {data?:{message?:string}}};
-      toast.error(err.response?.data?.message || "Failed to apply for agreement.");
-    }
-  };
 
   return (
     <div className="px-4 py-6 max-w-7xl mx-auto">
       {/* Filter section */}
-      <div className="flex flex-col sm:flex-row items-center max-w-7xl gap-10 justify-center mt-8 mb-6">
+      <form key={filters.toString()} className="flex flex-col sm:flex-row flex-wrap items-center gap-4 justify-center mt-8 mb-6"
+        onSubmit={event => {
+          event.preventDefault();
+          setPage(1);
+          const next = new URLSearchParams();
+          new FormData(event.currentTarget).forEach((value, key) => {
+            if (value) next.set(key, String(value));
+          });
+          setFilters(next);
+        }}>
+        <select name="block" aria-label="Block" defaultValue={filters.get("block") ?? ""} className="select select-sm sm:w-32">
+          <option value="">All blocks</option>
+          {blocks.map(block => <option key={block} value={block}>Block {block}</option>)}
+        </select>
+        <select name="floor" aria-label="Floor" defaultValue={filters.get("floor") ?? ""} className="select select-sm sm:w-32">
+          <option value="">All floors</option>
+          {floors.map(floor => <option key={floor} value={floor}>Floor {floor}</option>)}
+        </select>
         <input
           type="number"
           placeholder="Minimum Rent"
+          name="minRent"
+          min="0"
+          step="0.01"
           value={minRent}
           onChange={(e) => setMinRent(e.target.value)}
           className="input input-bordered input-sm w-full sm:w-40"
@@ -82,34 +75,44 @@ const Apartments = () => {
         <input
           type="number"
           placeholder="Maximum Rent"
-          value={maxRent}
-          onChange={(e) => setMaxRent(e.target.value)}
+          min={minRent || 0}
+          step="0.01"
+          name="maxRent"
+          defaultValue={filters.get("maxRent") ?? ""}
           className="input input-bordered input-sm w-full sm:w-40"
         />
         <button
           className="btn btn-outline btn-sm w-full sm:w-auto"
-          onClick={() => setPage(1)}
+          type="submit"
         >
           Search
         </button>
-      </div>
+      </form>
 
       {/* Heading */}
       <h2 className="text-2xl sm:text-3xl font-bold text-center mb-6">Available Apartments</h2>
 
-      {/* Apartment Grid */}
+      {state === "loading" && <p role="status" className="text-center">Loading apartments…</p>}
+      {state === "error" && <p role="alert" className="text-center">Could not load apartments. Select Search to retry.</p>}
+      {state === "ready" && total === 0 && (
+        <p role="status" className="text-center">
+          {filters.size ? "No apartments match these filters." : "No apartments available yet."}
+        </p>
+      )}
+      {state === "ready" && total > 0 && <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {apartments.map((apt, idx) => (
-          <div key={idx} className="bg-white rounded-xl shadow-md p-4">
+        {apartments.map((apt) => (
+          <div key={apt._id} className="bg-white rounded-xl shadow-md p-4">
             <img
               src={apt.apartmentImage}
-              alt="Apartment"
+              alt={`Block ${apt.block ?? apt.blockName}`}
               className="rounded-lg mb-4 h-48 w-full object-cover"
             />
-            <p><strong>Floor:</strong> {apt.floorNo}</p>
-            <p><strong>Block:</strong> {apt.blockName}</p>
+            {apt.sampleSet && <span className="badge badge-outline mb-2">Sample listing</span>}
+            <p><strong>Floor:</strong> {apt.floor ?? apt.floorNo}</p>
+            <p><strong>Block:</strong> {apt.block ?? apt.blockName}</p>
             <p><strong>Apartment No:</strong> {apt.apartmentNo}</p>
-            <p><strong>Rent:</strong> {apt.rent}৳</p>
+            <p><strong>Rent:</strong> USD {apt.rent}</p>
             <button
               className="btn btn-outline btn-sm mt-4 w-full"
               onClick={() => handleAgreement(apt)}
@@ -148,6 +151,7 @@ const Apartments = () => {
           Next
         </button>
       </div>
+      </>}
     </div>
   );
 };

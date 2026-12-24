@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { api as axios } from "../../api";
 import { toast } from "react-hot-toast";
 import { User } from "../../types";
 
@@ -10,9 +10,9 @@ const ManageMembers = () => {
   const fetchMembers = async () => {
     setLoading(true);
     try {
-      const res = await axios.get("https://blockwise-server.vercel.app/users?role=member");
+      const res = await axios.get("/users?role=member");
       setMembers(res.data);
-    } catch (err) {
+    } catch {
       toast.error("Failed to load members");
     } finally {
       setLoading(false);
@@ -24,14 +24,14 @@ const ManageMembers = () => {
     if (!confirm) return;
 
     try {
-      const res = await axios.patch(`https://blockwise-server.vercel.app/users/downgrade/${email}`);
+      const res = await axios.patch(`/users/downgrade/${encodeURIComponent(email)}`);
       if (res.data.modifiedCount > 0) {
         toast.success("Member removed successfully (role changed to 'user')");
         fetchMembers(); // Refresh the list
       } else {
         toast.error("No changes made");
       }
-    } catch (err) {
+    } catch {
       toast.error("Error removing member");
     }
   };

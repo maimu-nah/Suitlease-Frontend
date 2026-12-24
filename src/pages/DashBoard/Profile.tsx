@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
 import useAuth from "../../hooks/useAuth";
-import useAxios from "../../hooks/useAxios"; // Your custom Axios hook
+import { api } from "../../api";
 import { User } from "../../types";
 
 const Profile = () => {
   const { user } = useAuth();
-  const axiosPublic = useAxios();
   const [dbUser, setDbUser] = useState<User | null>(null);
 
+  const [failed, setFailed] = useState(false);
   // Fetch user info from backend using email
   useEffect(() => {
     if (user?.email) {
-      axiosPublic
-        .get(`/users/${user.email}`)
+      api
+        .get(`/users/${encodeURIComponent(user.email)}`)
         .then((res) => setDbUser(res.data))
-        .catch((err) => console.error("Error loading user info:", err));
+        .catch(() => setFailed(true));
     }
-  }, [user, axiosPublic]);
+  }, [user]);
 
+  if (failed) return <p role="alert">Could not load profile.</p>;
   // Default fallbacks if no data is loaded yet
   const agreementAcceptDate = "none";
   const apartmentInfo = {

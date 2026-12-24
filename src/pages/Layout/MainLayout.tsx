@@ -1,25 +1,17 @@
 import Banner from '../Home/Banner';
-import AboutBuilding from '../Home/AboutBuilding';
-import LocationDetails from '../Home/LocationDetails';
-import CouponSection from '../Home/CouponSection';
 import ApartmentSection from '../Home/ApartmentSection';
-import AboutUs from '../Home/AboutUs';
-import Reviews from '../Home/Review';
-import Contact from '../Home/Contact';
+import HowItWorks from '../Home/HowItWorks';
+import BuiltForBothSides from '../Home/BuiltForBothSides';
+import AgreementTrustStrip from '../Home/AgreementTrustStrip';
 
 const MainLayout = () => {
     return (
         <div>
-            <Banner></Banner>
-            
-            <AboutBuilding></AboutBuilding>
-            <AboutUs></AboutUs>
-            <ApartmentSection></ApartmentSection>
-            <LocationDetails></LocationDetails>
-            <CouponSection></CouponSection>
-            <Reviews></Reviews>
-            <Contact></Contact>
-            
+            <Banner />
+            <ApartmentSection />
+            <HowItWorks />
+            <BuiltForBothSides />
+            <AgreementTrustStrip />
         </div>
     );
 };

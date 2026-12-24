@@ -14,8 +14,12 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_appId
 };
 
-// Initialize Firebase
- const app = initializeApp(firebaseConfig);
+// Public apartment listings work before Firebase is configured.
+export const auth = firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.authDomain
+  ? getAuth(initializeApp(firebaseConfig))
+  : null;
 
-// Initialize Firebase Authentication and get a reference to the service
-export const auth = getAuth(app);
+export function requireAuth() {
+  if (!auth) throw new Error("Firebase authentication is not configured.");
+  return auth;
+}

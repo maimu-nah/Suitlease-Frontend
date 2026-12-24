@@ -1,5 +1,6 @@
 import {
   createBrowserRouter,
+  Link,
 } from "react-router";
 
 import MainLayout from "../pages/Layout/MainLayout";
@@ -28,8 +29,8 @@ import MakeAnnouncement from "../pages/DashBoard/MakeAnnouncement";
 import AgreementRequests from "../pages/DashBoard/AgreementRequests";
 import ManageCoupon from "../pages/DashBoard/ManageCoupon";
 import About from "../pages/About";
+import AccountPage from "../pages/DashBoard/AccountPage";
 import AddReview from "../pages/AddReview";
-import ErrorPage from "../pages/Errorpage";
 
 const router = createBrowserRouter([
   {
@@ -39,6 +40,14 @@ const router = createBrowserRouter([
       {
         index: true,
         element: <MainLayout></MainLayout>,
+      },
+      {
+        path: "agreements",
+        element: <PrivateRoute><AccountPage section="agreements" /></PrivateRoute>,
+      },
+      {
+        path: "payments",
+        element: <PrivateRoute><AccountPage section="payments" /></PrivateRoute>,
       },
       {
         path: "apartments",
@@ -57,7 +66,12 @@ const router = createBrowserRouter([
   },
   {
     path:"*",
-    element: <ErrorPage></ErrorPage>
+    element: (
+      <main className="grid min-h-screen place-content-center gap-5 text-center">
+        <h1 className="text-3xl font-semibold">404 · Page not found</h1>
+        <Link className="underline" to="/">Back to home</Link>
+      </main>
+    ),
   },
   {
     path: "/login",
@@ -76,7 +90,7 @@ const router = createBrowserRouter([
   // User Dashboard
   {
     path: "dashboard/user",
-    element: <PrivateRoute><RoleRoute allowedRole="user"><DashboardLayout /></RoleRoute></PrivateRoute>,
+    element: <PrivateRoute><RoleRoute allowedRole="user"><DashboardLayout role="user" /></RoleRoute></PrivateRoute>,
     children: [
       {
         index: true,
@@ -96,7 +110,7 @@ const router = createBrowserRouter([
   // Member Dashboard
   {
     path: "dashboard/member",
-    element: <PrivateRoute><RoleRoute allowedRole="member"><DashboardLayout /></RoleRoute></PrivateRoute>,
+    element: <PrivateRoute><RoleRoute allowedRole="member"><DashboardLayout role="member" /></RoleRoute></PrivateRoute>,
     children: [
       {
         index: true,
@@ -124,7 +138,7 @@ const router = createBrowserRouter([
   // Admin Dashboard
   {
     path: "dashboard/admin",
-    element: <PrivateRoute><RoleRoute allowedRole="admin"><DashboardLayout /></RoleRoute></PrivateRoute>,
+    element: <PrivateRoute><RoleRoute allowedRole="admin"><DashboardLayout role="admin" /></RoleRoute></PrivateRoute>,
     children: [
       {
         index: true,

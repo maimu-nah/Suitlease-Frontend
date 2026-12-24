@@ -10,10 +10,13 @@ export interface User{
 }
 
 export interface Apartment{
+    sampleSet?:string;
     _id:string;
     apartmentNo:string;
-    blockName:string;
-    floorNo:string;
+    blockName?:string;
+    block?:string;
+    floorNo?:string;
+    floor?:string | number;
     rent:number;
     apartmentImage?:string;
     description?:string;
@@ -24,10 +27,14 @@ export interface Agreement {
   email: string;
   name: string;
   apartmentNo: string;
-   floorNo: string;
-  blockName: string;
+  floorNo?: string;
+  floor?: string | number;
+  blockName?: string;
+  block?: string;
   rent:number;
   status: 'pending' | 'checked';
+  accepted?: boolean;
+  processedAt?:string;
   acceptDate?: string;
   createdAt?:string;
 }
@@ -36,9 +43,8 @@ export interface Payment {
   _id?: string;
   email: string;
   amount: number;
-  transactionId: string;
+  invoiceId: string;
   date: string;
-  month: string;
 }
 
 export interface Announcement {

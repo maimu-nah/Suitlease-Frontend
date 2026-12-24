@@ -16,9 +16,9 @@ const About = () => {
 
         {/* Right: Content */}
         <div>
-          <h2 className="text-4xl font-bold text-gray-900 mb-6">About Blockwise</h2>
+          <h2 className="text-4xl font-bold text-gray-900 mb-6">About Suitlease</h2>
           <p className="text-gray-700 leading-relaxed mb-6">
-            At <span className="font-semibold">Blockwise</span>, we’re redefining the apartment rental experience. 
+            At <span className="font-semibold">Suitlease</span>, we’re redefining the apartment rental experience.
             Our platform makes it effortless for tenants to find, apply for, and manage apartments, 
             while giving property owners and managers the tools they need to run their properties smoothly.
           </p>
@@ -27,7 +27,7 @@ const About = () => {
             landlords enjoy a seamless, trustworthy, and efficient experience.
           </p>
           <p className="text-gray-700 leading-relaxed">
-            Whether you’re searching for your dream home or managing multiple properties, Blockwise is here to 
+            Whether you’re searching for your dream home or managing multiple properties, Suitlease is here to
             simplify the journey — every step of the way.
           </p>
         </div>

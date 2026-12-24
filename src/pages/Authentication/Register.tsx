@@ -1,6 +1,8 @@
+import { requireVerifiedEmail } from "../../emailPolicy";
+import { auth } from "../../Firebase/firebase.config";
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
-import axios from 'axios';
+import { sendEmailVerification, updateProfile } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import useAuth from '../../hooks/useAuth';
 import Navbar from '../../Components/Navbar';
@@ -15,18 +17,25 @@ interface RegisterForm{
 
 const Register = () => {
   const { register, handleSubmit, formState: { errors } } = useForm<RegisterForm>();
-  const { createUser } = useAuth();
+  const { createUser, logOut } = useAuth();
   const navigate = useNavigate();
 
 const onSubmit = async (data: RegisterForm) => {
   try {
-    await createUser(data.email, data.password);
-    await axios.post('https://blockwise-server.vercel.app/users', {
-      name:data.name,
-      email:data.email,
-      photoURL:data.photoURL,
-  }); 
-    toast.success('Registration successful. Please login.');
+    const { user } = await createUser(data.email, data.password);
+    try {
+      await updateProfile(user, { displayName: data.name, photoURL: data.photoURL || null });
+      if (requireVerifiedEmail) {
+        await sendEmailVerification(user);
+        toast.success('Verify your email, then sign in.');
+      } else {
+        toast.success('Account created. Sign in to continue.');
+      }
+    } catch {
+      toast.error('Account created, but setup was incomplete. Please sign in.');
+    } finally {
+      await logOut();
+    }
     navigate('/login'); 
   } catch (error) {
     const err=error as {code?:string};
@@ -35,7 +44,7 @@ const onSubmit = async (data: RegisterForm) => {
     } else {
       toast.error('Registration failed');
     }
-    console.error(error);
+
   }
 };
 
@@ -47,7 +56,8 @@ const onSubmit = async (data: RegisterForm) => {
       <div className="card-body">
         <h1 className="text-3xl font-bold text-center mb-3">Create an Account</h1>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+        {!auth && <p role="status">Sign-in and registration are unavailable until Firebase is configured.</p>}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           {/* Name */}
           <label className="label">Name</label>
           <input
@@ -71,7 +81,7 @@ const onSubmit = async (data: RegisterForm) => {
           {/* Photo URL */}
           <label className="label">Photo URL (optional)</label>
           <input
-            type="text"
+            type="url" pattern="https?://.+"
             {...register('photoURL')}
             className="input input-bordered w-full"
             placeholder="Photo URL (from imgbb)"
@@ -93,7 +103,7 @@ const onSubmit = async (data: RegisterForm) => {
           {errors.password?.type === 'minLength' && <p className="text-red-500">Password must be at least 6 characters</p>}
           {errors.password?.type === 'pattern' && <p className="text-red-500">Password must have uppercase and lowercase letter</p>}
 
-          <button className="btn btn-outline w-full mt-2">Register</button>
+          <button disabled={!auth} className="btn btn-outline w-full mt-2">Register</button>
         </form>
 
         <p className="text-center mt-2">

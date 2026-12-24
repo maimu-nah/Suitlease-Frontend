@@ -1,9 +1,6 @@
-cat > README.md << 'EOF'
-# BloCKWise 
+# Suitlease
 
 A modern property rental and apartment management platform built with React, TypeScript, and Firebase.
-
-**Live Demo:** [blockwise-client.web.app](https://blockwise-client.web.app)
 
 ##  Features
 
@@ -39,24 +36,20 @@ A modern property rental and apartment management platform built with React, Typ
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 24
 - npm
 
 ### Installation
 
-1. Clone the repository:
+1. Install dependencies from the client directory.
 ```bash
-git clone https://github.com/maimuna-t-333/blockwise-client.git
-cd blockwise-client
+npm ci
 ```
 
-2. Install dependencies:
+2. Create a `.env.local` file with your credentials:
 ```bash
-npm install
-```
-
-3. Create a `.env.local` file with your credentials:
-```bash
+VITE_API_URL=http://localhost:5000
+VITE_SUPPORT_EMAIL=
 VITE_apiKey=
 VITE_authDomain=
 VITE_projectId=
@@ -66,7 +59,9 @@ VITE_appId=
 VITE_STRIPE_PUBLISHABLE_KEY=
 ```
 
-4. Start the development server:
+Use the URL of your trusted Suitlease backend. Run both projects with `npm run dev` to sign in without email verification. Production still requires verification. The server determines roles and charges the approved rent in USD for the current UTC month. Coupon listings do not reduce rent. Payment history updates after the server receives the signed Stripe webhook. Keep all secret keys on the server.
+
+3. Start the development server:
 ```bash
 npm run dev
 ```
@@ -74,8 +69,17 @@ npm run dev
 ## 🧪 Running Tests
 
 ```bash
-npm run test
+npm run typecheck
+npm run lint
+npm test -- --run
+npm run build
 ```
+
+## Deployment
+
+Set `VITE_API_URL` to the deployed API origin before building. Set `VITE_SUPPORT_EMAIL` to a monitored inbox to display the support link. Leave it empty to hide the link.
+
+For Firebase Hosting, select your project explicitly with `firebase deploy --only hosting --project <project-id>`. Use the same project as `VITE_projectId`.
 
 ## Project Structure
 
@@ -93,8 +97,6 @@ src/
 │   └── firebase.config.ts
 ├── hooks/             # Custom React hooks
 │   ├── useAuth.tsx
-│   ├── useAxios.tsx
-│   ├── useAxiosSecure.tsx
 │   └── useUserInfo.tsx
 ├── pages/             # All page components
 │   ├── Apartments/    # Apartment listing

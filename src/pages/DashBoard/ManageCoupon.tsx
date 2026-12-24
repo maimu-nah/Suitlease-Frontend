@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { api as axios } from "../../api";
 import { toast } from "react-hot-toast";
 import { Coupon } from "../../types";
 
@@ -19,21 +19,21 @@ const ManageCoupon = () => {
   });
 
   useEffect(() => {
-    axios.get("https://blockwise-server.vercel.app/coupons").then((res) => {
+    axios.get("/coupons").then((res) => {
       setCoupons(res.data);
-    });
+    }).catch(() => toast.error("Could not load coupons"));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
-      await axios.post("https://blockwise-server.vercel.app/coupons", formData);
+      await axios.post("/coupons", formData);
       toast.success("Coupon added");
       setModalOpen(false);
       setFormData({ code: "", discount: "", description: "" });
 
       // Refresh coupon list
-      const res = await axios.get("https://blockwise-server.vercel.app/coupons");
+      const res = await axios.get("/coupons");
       setCoupons(res.data);
     } catch {
       toast.error("Failed to add coupon");

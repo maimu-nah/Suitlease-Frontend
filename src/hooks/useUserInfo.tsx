@@ -1,39 +1,30 @@
+import { canSignIn } from "../emailPolicy";
 import { useEffect, useState } from "react";
-import useAxiosSecure from "./useAxiosSecure";
+import { api } from "../api";
 import { UserRole } from "../types";
 import useAuth from "./useAuth";
 
-const useUserInfo = (refetchTrigger = 0) => {
-  const { user } = useAuth();
-  const [role, setRole] = useState<UserRole | null>(null);
-  const [loading, setLoading] = useState(true);
-  const axiosSecure=useAxiosSecure();
+export default function useUserInfo() {
+  const { user, loading } = useAuth();
+  const [result, setResult] = useState<{ uid: string; role: UserRole | null }>();
 
   useEffect(() => {
-    const fetchRole = async () => {
-      if (!user?.email) {
-        setLoading(false);
-        return;
-      }
+    if (!canSignIn(user)) {
+      setResult(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    api.get("/users/role", { signal: controller.signal })
+      .then(({ data }) => {
+        const role = ["admin", "member", "user"].includes(data.role) ? data.role : null;
+        if (!controller.signal.aborted) setResult({ uid: user.uid, role });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ uid: user.uid, role: null });
+      });
+    return () => controller.abort();
+  }, [user]);
 
-      try {
-        const res=await axiosSecure.get(`/users/${user.email}`);
-        setRole(res.data.role || "user");
-      } catch (err) {
-        console.error("Failed to fetch role", err);
-        setRole("user");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchRole();
-  }, [user?.email, refetchTrigger]);
-
-  return { role, loading };
-};
-
-export default useUserInfo;
-
-
-
+  const current = canSignIn(user) && result?.uid === user.uid ? result : undefined;
+  return { role: current?.role ?? null, loading: loading || (canSignIn(user) && !current) };
+}

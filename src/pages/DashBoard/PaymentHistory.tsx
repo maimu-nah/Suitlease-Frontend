@@ -1,19 +1,30 @@
 import { useEffect, useState } from "react";
 import useAuth from "../../hooks/useAuth";
-import useAxiosSecure from "../../hooks/useAxiosSecure";
+import { api } from "../../api";
 import { Payment } from "../../types";
 
 const PaymentHistory = () => {
   const { user } = useAuth();
-  const axiosSecure = useAxiosSecure();
   const [payments, setPayments] = useState<Payment[]>([]);
 
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
-    if (user?.email) {
-      axiosSecure.get(`/payments?email=${user.email}`)
-        .then(res => setPayments(res.data));
-    }
-  }, [user?.email, axiosSecure]);
+    const controller = new AbortController();
+    setState("loading");
+    api.get<Payment[]>("/api/payments", { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setPayments(data);
+        setState("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState("failed");
+      });
+    return () => controller.abort();
+  }, [user?.uid]);
+
+  if (state === "loading") return <p>Loading payments...</p>;
+  if (state === "failed") return <p role="alert">Could not load payments.</p>;
 
   return (
     <div className="p-6">
@@ -25,7 +36,7 @@ const PaymentHistory = () => {
               <th>#</th>
               <th>Date</th>
               <th>Amount</th>
-              <th>Status</th>
+              <th>Billing month</th>
             </tr>
           </thead>
           <tbody>
@@ -34,7 +45,7 @@ const PaymentHistory = () => {
                 <td>{i + 1}</td>
                 <td>{new Date(payment.date).toLocaleString()}</td>
                 <td>${Number(payment.amount).toFixed(2)}</td>
-                <td>{payment.month}</td>
+                <td>{payment.invoiceId?.slice(-7) || "Unavailable"}</td>
               </tr>
             ))}
           </tbody>

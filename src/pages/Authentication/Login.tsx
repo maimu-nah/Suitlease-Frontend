@@ -1,83 +1,71 @@
-import React, { useState, useEffect } from "react";
+import { requireVerifiedEmail } from "../../emailPolicy";
+import { auth } from "../../Firebase/firebase.config";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { FaGoogle } from "react-icons/fa";
 import toast from "react-hot-toast";
-// import useAuth from "../../hooks/useAuth";
-import useUserInfo from "../../hooks/useUserInfo";
 import Navbar from "../../Components/Navbar";
 import Footer from "../../Components/Footer";
-import useAxios from "../../hooks/useAxios";
+import { api } from "../../api";
 import useAuth from "../../hooks/useAuth";
-import { User } from "../../types";
+import { sendEmailVerification } from "firebase/auth";
+import { isAxiosError } from "axios";
 
-const ADMIN_EMAIL = "admin@example.com";
-const ADMIN_PASSWORD="admiN123";
+function profileError(error: unknown) {
+  if (!isAxiosError(error)) return "Could not authenticate the profile request. Sign in again.";
+  const status = error.response?.status;
+  if (!status) return "Could not reach the account server. Check your connection and retry.";
+  if (status === 401) return "The server could not verify your sign-in (401). Sign in again.";
+  if (status === 403) return "Account access denied (403). Check your sign-in account.";
+  if (status === 409) return "An account record conflicts with your profile (409). Contact support.";
+  return `Could not save your profile (HTTP ${status}). Please try again later.`;
+}
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [adminLoggedIn, setAdminLoggedIn] = useState(false);
-  const { signIn, signInWithGoogle } = useAuth();
-  const { role, loading } = useUserInfo();
+  const { signIn, signInWithGoogle, logOut } = useAuth();
   const navigate = useNavigate();
-  const axios = useAxios();
+  const [busy, setBusy] = useState(false);
 
-  const saveUserToDB = async (user:User) => {
+  async function login(google = false) {
+    if (busy) return;
+    setBusy(true);
     try {
-      await axios.post("/users", {
-        name: user.displayName || "No Name",
-        email: user.email,
-      });
-      console.log("User saved to DB:", user.email);
-    } catch (err) {
-      console.log("User save failed/skipped:", (err as Error).message);
-    }
-  };
-
-  useEffect(() => {
-    if (isLoggedIn && !loading && role) {
-      if ( adminLoggedIn) {
-        navigate("/dashboard/admin/profile");
-      } else if (role === "member") {
-        navigate("/dashboard/member/profile");
-      } else {
-        navigate("/dashboard/user/profile");
+      const { user } = await (google ? signInWithGoogle() : signIn(email, password));
+      if (requireVerifiedEmail && !user.emailVerified) {
+        try {
+          await sendEmailVerification(user);
+          toast("Verify your email before signing in. A new link was sent.");
+        } catch (error) {
+          const limited = error instanceof Error && "code" in error && error.code === "auth/too-many-requests";
+          toast.error(limited
+            ? "Too many verification requests. Use the last link or try again later."
+            : "Email unverified. Check your inbox. We couldn't send a new link.");
+        } finally {
+          await logOut();
+        }
+        return;
       }
+      try {
+        await api.post("/users", {
+          name: user.displayName?.trim().slice(0, 200) || user.email?.split("@")[0],
+          photoURL: user.photoURL && user.photoURL.length <= 2048 && /^https?:\/\//i.test(user.photoURL)
+            ? user.photoURL : undefined,
+        });
+      } catch (error) {
+        await logOut();
+        toast.error(profileError(error));
+        return;
+      }
+      toast.success("Signed in successfully");
+      navigate("/dashboard", { replace: true });
+    } catch {
+      toast.error("Sign-in failed. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    console.log({ isLoggedIn, adminLoggedIn, role })
-  }, [isLoggedIn, loading, role, adminLoggedIn, navigate]);
-
-const handleLogin = async (e:React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  try {
-    const res = await signIn(email, password); 
-    if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-      toast.success("Admin logged in successfully!");
-      setAdminLoggedIn(true);
-    } else {
-      toast.success("User logged in successfully!");
-      await saveUserToDB(res.user);
-    }
-
-    setIsLoggedIn(true);
-  } catch (err) {
-    toast.error( (err as Error).message || "Login failed");
-    setIsLoggedIn(false);
   }
-};
-
-  const handleGoogleLogin = async () => {
-    try {
-      const res = await signInWithGoogle();
-      toast.success("Logged in with Google!");
-      await saveUserToDB(res.user);
-      setEmail(res.user.email);
-      setIsLoggedIn(true);
-    } catch (err) {
-      toast.error((err as Error).message);
-    }
-  };
 
   return (
     <div>
@@ -86,7 +74,8 @@ const handleLogin = async (e:React.FormEvent<HTMLFormElement>) => {
         <div className="w-full max-w-md bg-white shadow-xl rounded-xl p-8 space-y-6">
           <h2 className="text-2xl font-bold text-center text-gray-800">Login</h2>
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          {!auth && <p role="status">Sign-in and registration are unavailable until Firebase is configured.</p>}
+          <form onSubmit={event => { event.preventDefault(); void login(); }} className="space-y-4">
             <div>
               <label className="block mb-1 font-medium text-gray-700">Email</label>
               <input
@@ -111,7 +100,7 @@ const handleLogin = async (e:React.FormEvent<HTMLFormElement>) => {
               />
             </div>
 
-            <button type="submit" className="btn btn-outline w-full">
+            <button disabled={!auth || busy} type="submit" className="btn btn-outline w-full">
               Login
             </button>
           </form>
@@ -120,7 +109,7 @@ const handleLogin = async (e:React.FormEvent<HTMLFormElement>) => {
           <div className="divider">OR</div>
 
           <button
-            onClick={handleGoogleLogin}
+            disabled={!auth || busy} onClick={() => login(true)}
             className="btn w-full flex items-center gap-2 border border-gray-300"
           >
             <FaGoogle className="text-lg" />

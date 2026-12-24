@@ -1,255 +1,128 @@
-// import { Link } from "react-router";
-// import { FaSignOutAlt } from "react-icons/fa";
-// import useAuth from "../hooks/useAuth";
-// import useUserInfo from "../hooks/useUserInfo";
-// import logo from "../../src/assets/logo.png";
-
-// const Navbar = () => {
-//   const { user, logOut } = useAuth();
-//   const { role, loading } = useUserInfo();
-
-//   const handleLogOut = () => {
-//     logOut()
-//       .then(() => {
-//         console.log("Logged out");
-//       })
-//       .catch((error) => {
-//         console.error(error);
-//       });
-//   };
-
-//   const dashboardPath =
-//     role === "admin"
-//       ? "/dashboard/admin"
-//       : role === "member"
-//       ? "/dashboard/member"
-//       : "/dashboard/user";
-
-//   return (
-//     <div className="navbar sticky top-0 z-50 bg-[#f1f5f9] shadow-md px-4 md:px-26">
-//       {/* Left - Logo */}
-//       <div className="navbar-start">
-//         <Link to="/" className="normal-case text-xl flex items-center gap-2 font-bold">
-//           <img className="w-10 h-10" src={logo} alt="Logo" />
-//           BloCKWise
-//         </Link>
-//       </div>
-
-//       {/* Center - Menu */}
-//       <div className="navbar-center hidden lg:flex">
-//         <ul className="menu-horizontal px-1 gap-10 text-xl font-medium">
-//           <li><Link to="/">Home</Link></li>
-//           <li><Link to="/apartments">Apartments</Link></li>
-//           <li><Link to="/about">About</Link></li>
-//           {user && !loading && (
-//             <>
-//               <li><Link to="/addReview">Review</Link></li>
-//               <li><Link to={dashboardPath}>Dashboard</Link></li>
-//             </>
-//           )}
-//         </ul>
-//       </div>
-
-//       {/* Right - Auth */}
-//       <div className="navbar-end">
-//         {!user ? (
-//           <Link to="/login" className="btn btn-outline text-sm">Login</Link>
-//         ) : (
-//           <div className="dropdown dropdown-end">
-//             <div tabIndex={0} role="button" className="btn btn-ghost btn-circle avatar">
-//               <div className="w-10 rounded-full">
-//                 <img
-//                   src={user.photoURL || "/src/assets/user.png"}
-//                   alt="Profile"
-//                 />
-//               </div>
-//             </div>
-//             <ul
-//               tabIndex={0}
-//               className="menu menu-sm dropdown-content mt-3 z-[100] p-4 shadow bg-base-100 rounded-box w-52"
-//             >
-//               <li className="pr-4 text-gray-700 font-semibold pointer-events-none">
-//                 {user.displayName || "User"}
-//               </li>
-//               {!loading && (
-//                 <>
-//                   <li><Link to={dashboardPath}>Dashboard</Link></li>
-//                   <li><Link to="/addReview">Review</Link></li>
-//                 </>
-//               )}
-//               <li>
-//                 <button
-//                   onClick={handleLogOut}
-//                   className="flex items-center gap-2 text-red-500"
-//                 >
-//                   <FaSignOutAlt /> Logout
-//                 </button>
-//               </li>
-//             </ul>
-//           </div>
-//         )}
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default Navbar;
-
-import { Link } from "react-router";
-import { FaSignOutAlt, FaBars } from "react-icons/fa";
+﻿import { useRef, useState } from "react";
+import toast from "react-hot-toast";
+import { Link, useLocation } from "react-router";
+import { FiArrowUpRight, FiCreditCard, FiFileText, FiLogOut, FiMenu, FiX } from "react-icons/fi";
 import useAuth from "../hooks/useAuth";
-import useUserInfo from "../hooks/useUserInfo";
-import logo from "../../src/assets/logo.png";
+import BrandLogo from "./BrandLogo";
 
-const Navbar = () => {
-  const { user, logOut } = useAuth();
-  const { role, loading } = useUserInfo();
+const links = [
+  ["Apartments", "/apartments"],
+  ["How It Works", "/#how-it-works"],
+  ["For Owners", "/#for-owners"],
+  ["About", "/about"],
+];
 
-  const handleLogOut = () => {
-    logOut()
-      .then(() => {
-        console.log("Logged out");
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-  };
+const primary = "group inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-brand-navy py-1.5 pr-1.5 pl-4 text-sm font-bold whitespace-nowrap text-brand-ivory shadow-sm transition-colors hover:bg-brand-ink sm:gap-3 sm:pl-5";
+const menu = "absolute right-0 top-full mt-5 w-60 rounded-2xl border border-brand-line bg-brand-ivory p-2 text-sm shadow-xl shadow-brand-navy/15 sm:mt-6";
+const item = "flex w-full items-center gap-3 rounded-xl px-3 py-3 hover:bg-brand-peach focus-visible:bg-brand-peach";
 
-  const dashboardPath =
-    role === "admin"
-      ? "/dashboard/admin"
-      : role === "member"
-      ? "/dashboard/member"
-      : "/dashboard/user";
+export default function Navbar() {
+  const { user, logOut, loading } = useAuth();
+  const { pathname, hash } = useLocation();
+  const [open, setOpen] = useState<"mobile" | "profile" | null>(null);
+  const profile = useRef<HTMLButtonElement>(null);
+  const mobile = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(null);
+
+  const navigation = links.map(([label, to]) => (
+    <Link
+      key={to}
+      to={to}
+      onClick={close}
+      aria-current={pathname + hash === to ? "page" : undefined}
+      className="relative rounded-xl px-3 py-3 transition-colors hover:text-brand-rust aria-current:text-brand-rust
+        max-lg:hover:bg-brand-peach max-lg:aria-current:bg-brand-peach lg:px-0
+        lg:after:absolute lg:after:inset-x-0 lg:after:bottom-1 lg:after:mx-auto lg:after:h-0.5 lg:after:w-0
+        lg:after:rounded-full lg:after:bg-brand-orange lg:after:transition-all lg:hover:after:w-full lg:aria-current:after:w-5"
+    >
+      {label}
+    </Link>
+  ));
 
   return (
-    <div className="navbar sticky top-0 z-50 bg-[#f1f5f9] shadow-md px-4 md:px-26">
-      {/* Left - Logo */}
-      <div className="navbar-start">
-        <Link
-          to="/"
-          className="normal-case text-xl flex items-center gap-2 font-bold"
-        >
-          <img className="w-10 h-10" src={logo} alt="Logo" />
-          BloCKWise
+    <header className="pointer-events-none sticky top-0 z-50 flex h-20 items-center px-2.5 text-brand-navy sm:h-24 sm:px-[3%]">
+      <nav
+        aria-label="Main"
+        className="pointer-events-auto mx-auto flex min-h-15 w-full max-w-[1520px] items-center justify-between gap-2
+          rounded-[1.35rem] border border-brand-ivory/75 bg-brand-ivory/95 py-2 pr-2 pl-3 font-heading text-sm font-medium
+          shadow-[0_5px_25px_-9px] shadow-brand-navy/20 ring-1 ring-brand-navy/5 backdrop-blur-xl
+          sm:min-h-18 sm:rounded-full sm:pr-4 sm:pl-7 lg:grid lg:grid-cols-[1fr_auto_1fr]
+          [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-brand-rust"
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) close();
+        }}
+        onKeyDown={event => {
+          if (event.key === "Escape" && open) {
+            (open === "profile" ? profile : mobile).current?.focus();
+            close();
+          }
+        }}
+      >
+        <Link to="/" aria-label="SuiteLease home" onClick={close} className="min-w-0 max-w-40 rounded-lg">
+          <BrandLogo />
         </Link>
-      </div>
-
-      {/* Center - Menu (Desktop only) */}
-      <div className="navbar-center hidden lg:flex">
-        <ul className="menu-horizontal px-1 gap-8 text-lg font-medium">
-          <li>
-            <Link to="/">Home</Link>
-          </li>
-          <li>
-            <Link to="/apartments">Apartments</Link>
-          </li>
-          <li>
-            <Link to="/about">About</Link>
-          </li>
-          {user && !loading && (
-            <>
-              <li>
-                <Link to="/addReview">Review</Link>
-              </li>
-              <li>
-                <Link to={dashboardPath}>Dashboard</Link>
-              </li>
-            </>
+        <div className="hidden items-center gap-7 lg:flex lg:text-[15px] xl:gap-10 xl:text-base">{navigation}</div>
+        <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:gap-4 lg:gap-5">
+          {!loading && !user && (
+            <Link to="/login" onClick={close} className="hidden px-1 py-2 text-[15px] transition-colors hover:text-brand-rust min-[375px]:block">Log In</Link>
           )}
-        </ul>
-      </div>
-
-      {/* Right - Auth + Mobile Dropdown */}
-      <div className="navbar-end flex items-center gap-2">
-        {/* Mobile Menu */}
-        <div className="dropdown  lg:hidden">
-          <div tabIndex={0} role="button" className="btn  btn-ghost">
-            <FaBars size={20} />
-          </div>
-          <ul
-            tabIndex={0}
-            className="menu menu-sm dropdown-content mt-3 z-[100] p-4 shadow bg-base-100 rounded-box w-52"
-          >
-            <li>
-              <Link to="/">Home</Link>
-            </li>
-            <li>
-              <Link to="/apartments">Apartments</Link>
-            </li>
-            <li>
-              <Link to="/about">About</Link>
-            </li>
-            {user && !loading && (
-              <>
-                <li>
-                  <Link to="/addReview">Review</Link>
-                </li>
-                <li>
-                  <Link to={dashboardPath}>Dashboard</Link>
-                </li>
-              </>
-            )}
-            {!user && (
-              <li>
-                <Link to="/login" className=" text-blue-600 font-semibold">
-                  Login
-                </Link>
-              </li>
-            )}
-          </ul>
-        </div>
-
-        {/* Auth (Desktop + Mobile) */}
-        {!user ? (
-          <Link to="/login" className="btn btn-outline hidden pt-2 lg:block text-sm">
-            Login
-          </Link>
-        ) : (
-          <div className="dropdown dropdown-end">
-            <div
-              tabIndex={0}
-              role="button"
-              className="btn btn-ghost btn-circle avatar"
-            >
-              <div className="w-10 rounded-full">
-                <img
-                  src={user.photoURL || "/src/assets/user.png"}
-                  alt="Profile"
-                />
+          {!loading && (
+            <Link to="/apartments" onClick={close} className={primary}>
+              Get Started
+              <span className="grid size-7 place-items-center rounded-full bg-brand-orange text-brand-ink">
+                <FiArrowUpRight aria-hidden="true" className="size-4 stroke-[2.5] motion-safe:transition-transform group-hover:rotate-45" />
+              </span>
+            </Link>
+          )}
+          {!loading && user && (
+            <div className="relative">
+              <button
+                ref={profile}
+                type="button"
+                aria-label="Profile menu"
+                aria-expanded={open === "profile"}
+                aria-controls="profile-links"
+                onClick={() => setOpen(open === "profile" ? null : "profile")}
+                className="grid size-9 cursor-pointer place-items-center overflow-hidden rounded-full bg-brand-peach font-heading font-bold uppercase text-brand-navy ring-2 ring-brand-ivory outline outline-brand-orange/60 hover:outline-brand-orange sm:size-10"
+              >
+                {user.photoURL ? (
+                  <img className="size-full object-cover" src={user.photoURL} alt="" />
+                ) : (user.displayName || user.email || "U").charAt(0)}
+              </button>
+              <div hidden={open !== "profile"} id="profile-links" className={menu}>
+                <p className="truncate border-b border-brand-line px-3 py-2 font-semibold">{user.displayName || user.email}</p>
+                <Link className={item} to="/agreements" onClick={close}><FiFileText /> Agreements</Link>
+                <Link className={item} to="/payments" onClick={close}><FiCreditCard /> Payments</Link>
+                <button type="button" className={item + " cursor-pointer text-brand-rust"} onClick={() => {
+                  close();
+                  logOut().catch(() => toast.error("Sign out failed"));
+                }}>
+                  <FiLogOut /> Logout
+                </button>
               </div>
             </div>
-            <ul
-              tabIndex={0}
-              className="menu menu-sm dropdown-content mt-3 z-[100] p-4 shadow bg-base-100 rounded-box w-52"
+          )}
+          <div className="relative lg:hidden">
+            <button
+              type="button"
+              ref={mobile}
+              className="grid size-9 cursor-pointer place-items-center rounded-full text-xl hover:bg-brand-peach aria-expanded:bg-brand-peach"
+              aria-label="Navigation menu"
+              aria-controls="mobile-links"
+              aria-expanded={open === "mobile"}
+              onClick={() => setOpen(open === "mobile" ? null : "mobile")}
             >
-              <li className="pr-4 text-gray-700 font-semibold pointer-events-none">
-                {user.displayName || "User"}
-              </li>
-              {!loading && (
-                <>
-                  <li>
-                    <Link to={dashboardPath}>Dashboard</Link>
-                  </li>
-                  <li>
-                    <Link to="/addReview">Review</Link>
-                  </li>
-                </>
-              )}
-              <li>
-                <button
-                  onClick={handleLogOut}
-                  className="flex items-center gap-2 text-red-500"
-                >
-                  <FaSignOutAlt /> Logout
-                </button>
-              </li>
-            </ul>
+              {open === "mobile" ? <FiX /> : <FiMenu />}
+            </button>
+            <div hidden={open !== "mobile"} id="mobile-links" className={menu}>
+              <div className="flex flex-col">
+                {navigation}
+                {!loading && !user && <Link className="rounded-xl border-t border-brand-line px-3 py-3 text-brand-rust min-[375px]:hidden" to="/login" onClick={close}>Log In</Link>}
+              </div>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      </nav>
+    </header>
   );
-};
-
-export default Navbar;
+}

@@ -1,15 +1,18 @@
+import { publicApi } from "../../api";
 import { useEffect, useState } from "react";
 import { Announcement as AnnouncementType } from "../../types";
 
 const Announcement = () => {
   const [announcements, setAnnouncements] = useState<AnnouncementType[]>([]);
 
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetch("https://blockwise-server.vercel.app/announcements")
-      .then(res => res.json())
-      .then(data => setAnnouncements(data));
+    publicApi.get("/announcements")
+      .then(({ data }) => setAnnouncements(data))
+      .catch(() => setFailed(true));
   }, []);
 
+  if (failed) return <p>Could not load announcements.</p>;
   return (
     <div className="p-6">
       <h2 className="text-xl font-bold mb-4">Announcements</h2>

@@ -1,7 +1,36 @@
-@import "tailwindcss";
+@import "@fontsource-variable/roboto/index.css";
+@import "@fontsource-variable/roboto/wght-italic.css";
+@import "@fontsource/ubuntu/500.css";
+@import "@fontsource/ubuntu/700.css";
+@import "leaflet/dist/leaflet.css";
+@import "tailwindcss" source(none);
+@source "./**/*.{ts,tsx}";
+@source "../index.html";
 @plugin "daisyui";
-@import url('https://unpkg.com/leaflet/dist/leaflet.css');
+
+@theme {
+  /* SuiteLease logo colors and supporting tones */
+  --color-brand-navy: #0f2448;
+  --color-brand-orange: #e86320;
+  --color-brand-ink: #081731;
+  --color-brand-rust: #a43e0d;
+  --color-brand-peach: #fff0e5;
+  --color-brand-ivory: #fffdf8;
+  --color-brand-line: #e5e2dc;
+  --color-brand-muted: #52617a;
+
+  --font-sans: "Roboto Variable", sans-serif;
+  --font-heading: "Ubuntu", sans-serif;
+  --font-serif: Georgia, serif;
+}
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+  }
+}
 
 .leaflet-container {
+  font-family: var(--font-sans);
   z-index: 0 !important;
 }
