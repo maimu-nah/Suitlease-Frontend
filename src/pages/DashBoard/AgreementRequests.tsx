@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from "react";
+import RentalFile from "./RentalFile";
+import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import {
-  FiCheck,
   FiCheckCircle,
   FiClock,
   FiSearch,
@@ -19,6 +19,7 @@ const filters = [
 ] as const;
 type Filter = (typeof filters)[number][0];
 type Request = {
+  workflow?: number;
   _id: string;
   name?: string;
   email: string;
@@ -34,8 +35,6 @@ const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 const pageSize = 8;
 const secondary =
   "rounded-full border border-brand-line bg-white px-4 py-2.5 text-sm font-medium hover:border-brand-navy disabled:opacity-50";
-const primary =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-ink disabled:opacity-50";
 
 export default function AgreementRequests() {
   const [rows, setRows] = useState<Request[]>();
@@ -58,26 +57,16 @@ export default function AgreementRequests() {
     return () => controller.abort();
   }, [retry]);
 
-  async function decide(row: Request, accepted: boolean) {
+  async function decide(row: Request) {
     if (busy) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await api.patch("/agreements/respond/" + row._id, { accepted });
-      // Approval also closes competing applications in the server transaction.
-      setRows((list) =>
-        list?.filter((item) =>
-          accepted
-            ? item.apartmentNo !== row.apartmentNo
-            : item._id !== row._id,
-        ),
-      );
+      await api.patch("/agreements/respond/" + row._id, { accepted: false });
+      setRows((list) => list?.filter((item) => item._id !== row._id));
       setNotice(
-        (accepted ? "Agreement approved for " : "Request declined for ") +
-          row.email +
-          " · Apartment " +
-          row.apartmentNo,
+        "Request declined for " + row.email + " · Apartment " + row.apartmentNo,
       );
     } catch (e) {
       setError(
@@ -131,17 +120,19 @@ export function AgreementQueue({
   rows,
   busy,
   decide,
+  onChange,
 }: {
+  onChange?: () => void;
   rows: Request[];
   busy: boolean;
-  decide: (row: Request, accepted: boolean) => Promise<void>;
+  decide: (row: Request) => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [page, setPage] = useState(1);
   const [newest, setNewest] = useState(false);
   const [apartment, setApartment] = useState<string | number>();
-  const [choice, setChoice] = useState<{ id: string; accepted: boolean }>();
+  const [choice, setChoice] = useState<string>();
   function reset(next = 1) {
     setChoice(undefined);
     setPage(next);
@@ -299,7 +290,7 @@ export function AgreementQueue({
           </div>
         )}
         {results.slice(offset, offset + pageSize).map((row) => {
-          const selected = choice?.id === row._id ? choice : undefined;
+          const selected = choice === row._id;
           const name = row.name?.trim() || row.email.split("@")[0];
           const others = (counts.get(row.apartmentNo) ?? 1) - 1;
           const amount =
@@ -371,41 +362,38 @@ export function AgreementQueue({
                   <div className="flex flex-wrap justify-end gap-2 @lg:col-span-2 @3xl:col-span-1">
                     <button
                       className={secondary}
-                      onClick={() =>
-                        setChoice({ id: row._id, accepted: false })
-                      }
+                      onClick={() => setChoice(row._id)}
                     >
                       Decline
                     </button>
-                    <button
-                      className={primary}
-                      disabled={!!row.unavailable}
-                      onClick={() => setChoice({ id: row._id, accepted: true })}
-                    >
-                      {row.unavailable || (
-                        <>
-                          <FiCheck aria-hidden />
-                          Approve
-                        </>
-                      )}
-                    </button>
+                    {row.unavailable && (
+                      <button disabled className={secondary}>
+                        {row.unavailable}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
+              {onChange && row.workflow === 2 && !row.unavailable && (
+                <RentalFile owner id={row._id} changed={onChange} />
+              )}
+              {!onChange && (
+                <p className="mt-2 text-xs text-brand-muted">
+                  Only the assigned owner can sign an offer.
+                </p>
+              )}
+              {onChange && row.workflow !== 2 && (
+                <p className="text-xs text-brand-muted">
+                  Waiting for the applicant to complete the new application.
+                </p>
+              )}
               {selected && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand-navy/5 p-4 text-sm">
                   <div className="min-w-0 flex-1 basis-64 wrap-anywhere">
                     <p>
-                      {selected.accepted ? "Approve" : "Decline"}{" "}
-                      <strong>{row.email}</strong> for apartment{" "}
+                      Decline <strong>{row.email}</strong> for apartment{" "}
                       {row.apartmentNo} ({amount})?
                     </p>
-                    {selected.accepted && (
-                      <p className="mt-1 text-brand-rust">
-                        This marks the apartment as rented and declines all
-                        other pending requests for it.
-                      </p>
-                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -416,21 +404,15 @@ export function AgreementQueue({
                     </button>
                     <button
                       className={
-                        selected.accepted
-                          ? primary
-                          : "rounded-full bg-rose-800 px-5 py-2.5 font-medium text-white"
+                        "rounded-full bg-rose-800 px-5 py-2.5 font-medium text-white"
                       }
                       onClick={() => {
                         setApartment(undefined);
                         setChoice(undefined);
-                        void decide(row, selected.accepted);
+                        void decide(row);
                       }}
                     >
-                      {busy
-                        ? "Saving..."
-                        : selected.accepted
-                          ? "Confirm approval"
-                          : "Confirm decline"}
+                      {busy ? "Saving..." : "Confirm decline"}
                     </button>
                   </div>
                 </div>

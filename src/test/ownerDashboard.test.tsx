@@ -87,7 +87,7 @@ test("owner sees billed and paid amounts separately and refreshes after a decisi
   confirm.mockRestore();
 });
 
-test("owner compares applicants, checks availability and confirms through the owner route", async () => {
+test("owner compares applicants, checks availability and blocks undocumented approval", async () => {
   const units = [
     { apartmentNo: "A", name: "Linden", rent: 900 },
     { apartmentNo: "B", published: false },
@@ -122,13 +122,9 @@ test("owner compares applicants, checks availability and confirms through the ow
   });
   fireEvent.click(screen.getByText("2 applicants"));
   expect(screen.getAllByRole("article")).toHaveLength(2);
-  fireEvent.click(screen.getAllByText("Approve")[0]);
+  expect(screen.queryByText("Approve")).toBeNull();
   expect(post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Confirm approval"));
-  await screen.findByText("Agreement approved.");
-  expect(post).toHaveBeenCalledWith("/owner/agreements/0", { accepted: true });
-  await screen.findByText("Offline");
-  expect(screen.queryByText("person1@example.test")).toBeNull();
+  expect(screen.getAllByText(/Waiting for the applicant/)).toHaveLength(2);
 });
 test("income filters by billing month even when rent arrives late", async () => {
   get.mockResolvedValue({

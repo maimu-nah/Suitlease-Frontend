@@ -19,11 +19,13 @@ import Workspace, { panelStyle, tileIcon } from "./Workspace";
 import { api } from "../../api";
 import useAuth from "../../hooks/useAuth";
 import useUserInfo from "../../hooks/useUserInfo";
-import { useSavedIds } from "../../hooks/useFavorite";
+import { useFavorites, useSavedIds } from "../../hooks/useFavorite";
 import type { Agreement, Payment } from "../../types";
 import { viewingTime } from "../Apartments/VisitActions";
 import { price } from "../Apartments/listing";
 import Visits from "../Apartments/Visits";
+import RentalFile from "./RentalFile";
+import LeaseTerm from "./LeaseTerm";
 import AccountUpdates from "./AccountUpdates";
 import Announcement from "./Announcement";
 
@@ -157,6 +159,7 @@ function Rent({
 
 function Finances({ page, base }: { page: string; base: string }) {
   const ids = useSavedIds();
+  const [revision, reload] = useState(0);
   const [data, setData] = useState<Report>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -170,14 +173,14 @@ function Finances({ page, base }: { page: string; base: string }) {
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [revision]);
   if (error)
     return (
       <p role="alert">
         Unable to load your rental records. Use Refresh to try again.
       </p>
     );
-  if (!data) return <p role="status">Loading rental records...</p>;
+  if (!data) return <LoadingPage embedded label="Loading rental records" />;
   const active = data.agreements.find((a) => a._id === data.activeId);
   const pending = data.agreements.filter(
     (a) => a.accepted == null && a.status === "pending",
@@ -194,30 +197,55 @@ function Finances({ page, base }: { page: string; base: string }) {
             {current ? "Apartment " + current.apartmentNo : "No active lease"}
           </h3>
           {current && (
-            <span className={"rounded-full px-3 py-1 text-xs font-medium " +
-              (active ? "bg-emerald-50 text-emerald-800" : "bg-brand-peach text-brand-rust")}>
+            <span
+              className={
+                "rounded-full px-3 py-1 text-xs font-medium " +
+                (active
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "bg-brand-peach text-brand-rust")
+              }
+            >
               {active ? "Active lease" : "Application pending"}
             </span>
           )}
         </div>
         {current ? (
           <p className="mt-2 text-sm text-brand-muted">
-            {[current.blockName || current.block, price.format(current.rent) + " / month"].filter(Boolean).join(" · ")}
+            {[
+              current.blockName || current.block,
+              price.format(current.rent) + " / month",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         ) : (
-          <p className={"mt-2 " + muted}>Your next application will appear here.</p>
+          <p className={"mt-2 " + muted}>
+            Your next application will appear here.
+          </p>
         )}
-        <nav aria-label="Rental shortcuts" className="mt-5 divide-y divide-brand-line border-t border-brand-line">
-          {([
-            ["Agreements", "leases", FiFileText],
-            ...(active ? [["Rent payments", "history", FiCreditCard] as const] : []),
-            ["Saved apartments", "saved", FiHeart],
-          ] as const).map(([label, path, Icon]) => (
-            <Link key={path} to={base + "/" + path}
-              className="flex items-center gap-3 py-3 text-sm font-medium last:pb-0 hover:text-brand-rust">
+        <nav
+          aria-label="Rental shortcuts"
+          className="mt-5 divide-y divide-brand-line border-t border-brand-line"
+        >
+          {(
+            [
+              ["Agreements", "leases", FiFileText],
+              ...(active
+                ? [["Rent payments", "history", FiCreditCard] as const]
+                : []),
+              ["Saved apartments", "saved", FiHeart],
+            ] as const
+          ).map(([label, path, Icon]) => (
+            <Link
+              key={path}
+              to={base + "/" + path}
+              className="flex items-center gap-3 py-3 text-sm font-medium last:pb-0 hover:text-brand-rust"
+            >
               <Icon className="text-brand-rust" aria-hidden />
               {label}
-              {path === "saved" && <span className="text-brand-muted">{ids.length}</span>}
+              {path === "saved" && (
+                <span className="text-brand-muted">{ids.length}</span>
+              )}
               <FiArrowRight className="ml-auto" aria-hidden />
             </Link>
           ))}
@@ -260,13 +288,39 @@ function Finances({ page, base }: { page: string; base: string }) {
             <span className="rounded-full bg-brand-peach px-3 py-1 text-sm font-medium text-brand-rust">
               {a === active
                 ? "Active lease"
-                : a.status === "ended" ? "Lease ended"
-                : a.accepted === true
-                  ? "Approved"
-                  : a.accepted === false
-                    ? "Declined"
-                    : "Pending"}
+                : a.status === "signed"
+                  ? "Move-in payment due"
+                  : a.status === "offered"
+                    ? "Ready to sign"
+                    : a.status === "ended"
+                      ? a.reason === "expired"
+                        ? "Lease expired"
+                        : "Lease ended"
+                      : a.accepted === true
+                        ? "Approved"
+                        : a.accepted === false
+                          ? "Declined"
+                          : "Pending"}
             </span>
+            {a._id &&
+              (a.workflow === 2 || a === active || a.status === "ended") && (
+                <RentalFile
+                  id={a._id}
+                  changed={() => {
+                    setData(undefined);
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
+            {a === active && (
+              <LeaseTerm
+                lease={a}
+                onChange={() => {
+                  setData(undefined);
+                  reload((n) => n + 1);
+                }}
+              />
+            )}
           </article>
         ))}
       </section>
@@ -274,6 +328,31 @@ function Finances({ page, base }: { page: string; base: string }) {
   const overview = !page;
   return (
     <>
+      {(overview || page === "history") &&
+        data.agreements.some(
+          (a) => a.status === "signed" || a.status === "offered",
+        ) && (
+          <Link className={action} to={base + "/leases"}>
+            Review agreement &amp; move-in payment <FiArrowRight />
+          </Link>
+        )}
+      {page === "history" && active?._id && (
+        <div className={card}>
+          <RentalFile
+            id={active._id}
+            expanded
+            changed={() => {
+              setData(undefined);
+              reload((n) => n + 1);
+            }}
+          />
+        </div>
+      )}
+      {overview && active?.termOffer && (
+        <Link className={action} to={base + "/leases"}>
+          Review lease offer <FiArrowRight />
+        </Link>
+      )}
       {overview && (
         <section className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
           <article className="relative isolate flex min-h-60 flex-col items-start justify-between gap-5 overflow-hidden rounded-[1.35rem] bg-brand-navy p-6 text-white sm:p-8">
@@ -328,7 +407,7 @@ function Finances({ page, base }: { page: string; base: string }) {
                 <h2 className={heading}>Rent payments</h2>
                 <p className="my-3">
                   {current
-                    ? "Rent becomes available after approval."
+                    ? "Review offers and pay move-in costs in Agreements."
                     : "No active lease yet."}
                 </p>
                 <Link className={more} to="/apartments">
@@ -409,59 +488,114 @@ function TenantProfile({ base, revision }: { base: string; revision: number }) {
     return () => window.clearTimeout(timer);
   }, [feedback]);
   if (!user) return null;
-  const name = user.displayName?.trim() || user.email?.split("@")[0] || "Tenant";
-  const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+  const name =
+    user.displayName?.trim() || user.email?.split("@")[0] || "Tenant";
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
   const joined = user.metadata?.creationTime;
   const providers = user.providerData?.map(({ providerId }) =>
-    providerId === "google.com" ? "Google" : providerId === "password" ? "Email and password" : providerId
+    providerId === "google.com"
+      ? "Google"
+      : providerId === "password"
+        ? "Email and password"
+        : providerId,
   );
   return (
     <div className="@container space-y-5">
       <section className="relative isolate flex flex-wrap items-center gap-5 overflow-hidden rounded-[1.35rem] bg-brand-navy p-6 text-white sm:p-8">
-        <img src="/buildings/Build3.jpg" alt="" className="absolute inset-0 -z-20 size-full object-cover object-center" />
+        <img
+          src="/buildings/Build3.jpg"
+          alt=""
+          className="absolute inset-0 -z-20 size-full object-cover object-center"
+        />
         <div className="absolute inset-0 -z-10 bg-linear-to-r from-brand-ink via-brand-navy/90 to-brand-navy/45" />
         <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white/40 bg-brand-peach bg-clip-padding text-2xl font-bold text-brand-navy sm:size-24">
           {user.photoURL && !brokenPhoto ? (
-            <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhoto(true)} className="size-full object-cover" />
-          ) : <span aria-hidden>{initials}</span>}
+            <img
+              src={user.photoURL}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setBrokenPhoto(true)}
+              className="size-full object-cover"
+            />
+          ) : (
+            <span aria-hidden>{initials}</span>
+          )}
         </div>
         <div className="min-w-0 flex-1 basis-40">
           <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest">
-            <span className="h-0.5 w-6 bg-brand-orange" />Tenant
+            <span className="h-0.5 w-6 bg-brand-orange" />
+            Tenant
           </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">{name}</h2>
-          {joined && <p className="mt-2 text-sm text-white/85">Member since {new Date(joined).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>}
+          <h2 className="mt-2 text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">
+            {name}
+          </h2>
+          {joined && (
+            <p className="mt-2 text-sm text-white/85">
+              Member since{" "}
+              {new Date(joined).toLocaleDateString("en-US", {
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+          )}
         </div>
       </section>
       <div className="grid gap-5 @3xl:grid-cols-2">
         <section className={card}>
           <h2 className={heading}>Account details</h2>
           <dl className="mt-4 divide-y divide-brand-line">
-            {([
-              ["Full name", user.displayName || "Not provided", FiUser],
-              ["Email address", user.email || "Not provided", FiMail],
-              ["Sign-in method", providers?.join(", ") || "Unavailable", FiKey],
-            ] as const).map(([label, value, Icon]) => (
+            {(
+              [
+                ["Full name", user.displayName || "Not provided", FiUser],
+                ["Email address", user.email || "Not provided", FiMail],
+                [
+                  "Sign-in method",
+                  providers?.join(", ") || "Unavailable",
+                  FiKey,
+                ],
+              ] as const
+            ).map(([label, value, Icon]) => (
               <div key={label} className="relative py-4 pl-9 last:pb-0">
-                <dt className={muted}><Icon className="absolute top-5 left-0 size-5 text-brand-rust" aria-hidden />{label}</dt>
+                <dt className={muted}>
+                  <Icon
+                    className="absolute top-5 left-0 size-5 text-brand-rust"
+                    aria-hidden
+                  />
+                  {label}
+                </dt>
                 <dd className="mt-1 flex items-center justify-between gap-2 font-medium wrap-anywhere">
                   {value}
                   {label === "Email address" && user.email && (
-                    <button type="button" aria-label="Copy email address" title="Copy email address"
+                    <button
+                      type="button"
+                      aria-label="Copy email address"
+                      title="Copy email address"
                       className="shrink-0 rounded-lg p-2 text-brand-muted hover:bg-brand-peach hover:text-brand-rust"
                       onClick={async () => {
                         try {
                           await navigator.clipboard.writeText(value);
                           setFeedback("Email copied");
                         } catch {
-                          setFeedback("Select the email address to copy it manually.");
+                          setFeedback(
+                            "Select the email address to copy it manually.",
+                          );
                         }
-                      }}>
+                      }}
+                    >
                       <FiCopy aria-hidden />
                     </button>
                   )}
                 </dd>
-                {label === "Email address" && <dd role="status" className="text-xs text-brand-rust">{feedback}</dd>}
+                {label === "Email address" && (
+                  <dd role="status" className="text-xs text-brand-rust">
+                    {feedback}
+                  </dd>
+                )}
               </div>
             ))}
           </dl>
@@ -476,6 +610,7 @@ function TenantProfile({ base, revision }: { base: string; revision: number }) {
 }
 
 export default function TenantDashboard() {
+  const favorites = useFavorites();
   const { user } = useAuth();
   const { role, loading, ownerStatus, retry } = useUserInfo();
   const [revision, refresh] = useState(0);
@@ -512,15 +647,25 @@ export default function TenantDashboard() {
       switchLabel={
         ownerStatus === "approved" ? "Owner dashboard" : "Owner access"
       }
-      refresh={page !== "payment" ? () => refresh((n) => n + 1) : undefined}
+      refresh={
+        page === "saved"
+          ? favorites.retry
+          : page !== "payment"
+            ? () => refresh((n) => n + 1)
+            : undefined
+      }
       action={
-        <Link className={action} to="/apartments">
-          Browse apartments
-        </Link>
+        page !== "saved" && (
+          <Link className={action} to="/apartments">
+            Browse apartments
+          </Link>
+        )
       }
     >
       {page === "saved" ? (
-        <Suspense fallback={<LoadingPage embedded label="Loading saved apartments" />}>
+        <Suspense
+          fallback={<LoadingPage embedded label="Loading saved apartments" />}
+        >
           <Saved embedded />
         </Suspense>
       ) : page === "visits" ? (

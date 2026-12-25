@@ -1,3 +1,4 @@
+import RentalFile from "./RentalFile";
 import LoadingPage from "../../Components/LoadingPage";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -27,7 +28,11 @@ const views = [
   ["requests", "Agreement requests", FiFileText],
   ["income", "Rental income", FiDollarSign],
 ] as const;
-type Agreement = {
+import LeaseTerm from "./LeaseTerm";
+import type { LeaseDates } from "../../types";
+type Agreement = LeaseDates & {
+  workflow?: number;
+  status?: string;
   _id: string;
   name?: string;
   email: string;
@@ -38,7 +43,13 @@ type Agreement = {
   processedAt?: string;
 };
 type Receipt = { invoiceId: string; amount: number; date: string };
-type Summary = { months: string[]; records: Agreement[]; receipts: Receipt[] };
+type Summary = {
+  due?: { amount: number; month: string; apartmentNo: string | number }[];
+  archived?: Agreement[];
+  months: string[];
+  records: Agreement[];
+  receipts: Receipt[];
+};
 type Portfolio = {
   buildings: unknown[];
   units: {
@@ -95,7 +106,9 @@ export default function OwnerDashboard({ role }: { role: string }) {
     >
       {view === "properties" ? (
         <div className="min-w-0">
-          <Suspense fallback={<LoadingPage embedded label="Loading properties" />}>
+          <Suspense
+            fallback={<LoadingPage embedded label="Loading properties" />}
+          >
             <PropertyManager />
           </Suspense>
         </div>
@@ -162,11 +175,11 @@ function Report({ view }: { view: string }) {
       setBusy(false);
     }
   }
-  async function decide(record: Agreement, accepted: boolean) {
+  async function decide(record: Agreement) {
     if (
       view !== "requests" &&
       !window.confirm(
-        (accepted ? "Approve" : "Decline") +
+        "Decline" +
           " the lease request from " +
           record.email +
           " for " +
@@ -181,8 +194,8 @@ function Report({ view }: { view: string }) {
     setError("");
     setNotice("");
     try {
-      await api.post("/owner/agreements/" + record._id, { accepted });
-      setNotice(accepted ? "Agreement approved." : "Request declined.");
+      await api.post("/owner/agreements/" + record._id, { accepted: false });
+      setNotice("Request declined.");
       setData(undefined);
       reload((n) => n + 1);
     } catch (e) {
@@ -216,7 +229,16 @@ function Report({ view }: { view: string }) {
     portfolio: { units, buildings },
   } = data;
   const leases = records.filter((r) => r.accepted === true);
-  const requests = records.filter((r) => r.accepted !== true);
+  const requests = records.filter(
+    (r) => !r.accepted && (!r.status || r.status === "pending"),
+  );
+  const changed = () => {
+    setData(undefined);
+    reload((n) => n + 1);
+  };
+  const held = records.filter(
+    (r) => r.status === "signed" || r.status === "offered",
+  );
   const occupied = new Set(leases.map((r) => r.apartmentNo));
   const available = units.filter(
     (u) => u.published !== false && !occupied.has(u.apartmentNo),
@@ -239,9 +261,21 @@ function Report({ view }: { view: string }) {
     return (
       <>
         {messages}
+        {data.summary.archived?.map((r) => (
+          <section key={r._id} className={panel}>
+            <h3 className="font-bold">
+              Past tenancy &middot; {r.apartmentNo} &middot; {r.email}
+            </h3>
+            <RentalFile owner id={r._id} changed={changed} />
+          </section>
+        ))}
         <TenantDirectory
           busy={busy}
           endLease={endLease}
+          onChange={() => {
+            setData(undefined);
+            reload((n) => n + 1);
+          }}
           leases={leases}
           receipts={receipts}
           current={current}
@@ -268,7 +302,25 @@ function Report({ view }: { view: string }) {
     return (
       <section className="space-y-5" aria-label="Owner agreement review">
         {messages}
-        <AgreementQueue rows={rows} busy={busy} decide={decide} />
+        {held.map((r) => (
+          <section key={r._id} className={panel}>
+            <h3 className="font-bold">
+              {r.apartmentNo} &middot; {r.email}
+            </h3>
+            <p className={muted}>
+              {r.status === "signed"
+                ? "Signed / Move-in payment due"
+                : "Awaiting tenant signature"}
+            </p>
+            <RentalFile owner id={r._id} changed={changed} />
+          </section>
+        ))}
+        <AgreementQueue
+          onChange={changed}
+          rows={rows}
+          busy={busy}
+          decide={decide}
+        />
       </section>
     );
   }
@@ -489,32 +541,13 @@ function Report({ view }: { view: string }) {
               <button
                 disabled={busy}
                 className="text-sm font-medium text-brand-rust"
-                onClick={() => decide(r, false)}
+                onClick={() => decide(r)}
               >
                 Decline
               </button>
-              <button
-                className={primary}
-                disabled={
-                  busy ||
-                  occupied.has(r.apartmentNo) ||
-                  !units.some(
-                    (u) =>
-                      u.apartmentNo === r.apartmentNo && u.published !== false,
-                  )
-                }
-                onClick={() => decide(r, true)}
-              >
-                {occupied.has(r.apartmentNo)
-                  ? "Occupied"
-                  : units.some(
-                        (u) =>
-                          u.apartmentNo === r.apartmentNo &&
-                          u.published !== false,
-                      )
-                    ? "Approve"
-                    : "Offline"}
-              </button>
+              <Link className={primary} to="?view=requests">
+                Review application
+              </Link>
             </div>
           </article>
         ))}
@@ -529,7 +562,9 @@ function TenantDirectory({
   current,
   busy,
   endLease,
+  onChange,
 }: {
+  onChange: () => void;
   busy: boolean;
   endLease: (record: Agreement) => void;
   leases: Agreement[];
@@ -708,6 +743,8 @@ function TenantDirectory({
                 >
                   <FiMail aria-hidden />
                 </a>
+                <RentalFile owner id={r._id} changed={onChange} />
+                <LeaseTerm owner lease={r} onChange={onChange} />
                 <button
                   disabled={busy}
                   onClick={() => endLease(r)}
@@ -775,10 +812,7 @@ function RentalIncome() {
         Unable to load rental income. Refresh the dashboard to try again.
       </p>
     );
-  if (!report)
-    return (
-      <LoadingPage embedded label="Loading rental income" />
-    );
+  if (!report) return <LoadingPage embedded label="Loading rental income" />;
 
   const { months, records, receipts } = report;
   const leases = new Map(
@@ -826,6 +860,23 @@ function RentalIncome() {
       className="@container space-y-5 text-brand-navy"
       aria-label="Rental income report"
     >
+      {!!report.due?.length && (
+        <details className={panel}>
+          <summary className="cursor-pointer font-semibold text-brand-rust">
+            {usd.format(
+              report.due.reduce((n, r) => n + Math.round(r.amount * 100), 0) /
+                100,
+            )}{" "}
+            overdue across {report.due.length} invoices &middot; Last six months
+          </summary>
+          {report.due.map((r, i) => (
+            <p key={i} className="mt-3 text-sm">
+              {month(r.month)} &middot; Apartment {r.apartmentNo} &middot;{" "}
+              {usd.format(r.amount)}
+            </p>
+          ))}
+        </details>
+      )}
       <div className="grid gap-5 @3xl:grid-cols-[1fr_1.55fr]">
         <section className="relative isolate flex min-w-0 flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-brand-navy p-6 text-white">
           <FiHome

@@ -46,7 +46,7 @@ test("a receipt sync error does not offer another charge", async () => {
   render(<CheckoutForm />);
   fireEvent.click(screen.getByRole("button"));
   fireEvent.change(await screen.findByLabelText("Card input"), { target: { value: "valid" } });
-  post.mockRejectedValueOnce(new Error("offline"));
+  post.mockResolvedValueOnce({ data: { amount: 12345, clientSecret: "secret" } }).mockRejectedValueOnce(new Error("offline"));
   fireEvent.click(screen.getByText("Pay USD 123.45"));
   await screen.findByText(/Do not pay again/);
   expect(screen.queryByRole("button")).toBeNull();
@@ -71,5 +71,16 @@ test("shows Stripe errors and keeps the invoice for retries", async () => {
   fireEvent.click(screen.getByText("Pay USD 123.45"));
   await screen.findByText("Card declined");
   expect(screen.getByRole("button")).toBeEnabled();
-  expect(post).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
+test("checkout stops before charging a changed invoice", async () => {
+  getElement.mockReturnValue({});
+  render(<CheckoutForm />);
+  fireEvent.click(screen.getByRole("button"));
+  fireEvent.change(await screen.findByLabelText("Card input"), { target: { value: "valid" } });
+  post.mockResolvedValueOnce({ data: { amount: 12345, clientSecret: "new" } });
+  fireEvent.click(screen.getByText("Pay USD 123.45"));
+  await screen.findByText(/Your invoice changed/);
+  expect(confirmCardPayment).not.toHaveBeenCalled();
 });
