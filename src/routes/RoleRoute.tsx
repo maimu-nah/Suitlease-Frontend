@@ -1,5 +1,5 @@
+import LoadingPage, { AccessRetry } from "../Components/LoadingPage";
 import useUserInfo from "../hooks/useUserInfo";
-import useAuth from "../hooks/useAuth"; // to get current user
 import React from "react";
 import { UserRole } from "../types";
 
@@ -9,10 +9,10 @@ interface RoleRouteProps{
 }
 
 const RoleRoute = ({ children, allowedRole }: RoleRouteProps) => {
-  const { loading: authLoading } = useAuth(); // get logged-in user
-  const { role, loading: roleLoading } = useUserInfo(); // pass email
+  const { role, loading, retry } = useUserInfo();
 
-  if (authLoading || roleLoading) return <span>Loading...</span>;
+  if (loading) return <LoadingPage label="Checking access" />;
+  if (retry) return <AccessRetry retry={retry} />;
 
   if (role !== allowedRole) return <h1>Access Denied</h1>;
 

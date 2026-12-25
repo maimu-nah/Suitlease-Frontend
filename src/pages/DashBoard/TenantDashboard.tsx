@@ -1,14 +1,18 @@
+import LoadingPage, { AccessRetry } from "../../Components/LoadingPage";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import {
   FiArrowRight,
   FiBell,
   FiCalendar,
+  FiCopy,
   FiCreditCard,
   FiFileText,
   FiGrid,
   FiHeart,
   FiHome,
+  FiMail,
+  FiKey,
   FiUser,
 } from "react-icons/fi";
 import Workspace, { panelStyle, tileIcon } from "./Workspace";
@@ -182,13 +186,51 @@ function Finances({ page, base }: { page: string; base: string }) {
   const paid = data.payments.some(
     (p) => p.invoiceId === data.activeId + "-" + data.month,
   );
+  if (page === "profile")
+    return (
+      <>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-bold wrap-anywhere">
+            {current ? "Apartment " + current.apartmentNo : "No active lease"}
+          </h3>
+          {current && (
+            <span className={"rounded-full px-3 py-1 text-xs font-medium " +
+              (active ? "bg-emerald-50 text-emerald-800" : "bg-brand-peach text-brand-rust")}>
+              {active ? "Active lease" : "Application pending"}
+            </span>
+          )}
+        </div>
+        {current ? (
+          <p className="mt-2 text-sm text-brand-muted">
+            {[current.blockName || current.block, price.format(current.rent) + " / month"].filter(Boolean).join(" · ")}
+          </p>
+        ) : (
+          <p className={"mt-2 " + muted}>Your next application will appear here.</p>
+        )}
+        <nav aria-label="Rental shortcuts" className="mt-5 divide-y divide-brand-line border-t border-brand-line">
+          {([
+            ["Agreements", "leases", FiFileText],
+            ...(active ? [["Rent payments", "history", FiCreditCard] as const] : []),
+            ["Saved apartments", "saved", FiHeart],
+          ] as const).map(([label, path, Icon]) => (
+            <Link key={path} to={base + "/" + path}
+              className="flex items-center gap-3 py-3 text-sm font-medium last:pb-0 hover:text-brand-rust">
+              <Icon className="text-brand-rust" aria-hidden />
+              {label}
+              {path === "saved" && <span className="text-brand-muted">{ids.length}</span>}
+              <FiArrowRight className="ml-auto" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      </>
+    );
   if (page === "payment")
     return active && !paid ? (
       <>
         <Link className={more} to={base + "/history"}>
           Back to payment history
         </Link>
-        <Suspense fallback={<p>Loading checkout...</p>}>
+        <Suspense fallback={<LoadingPage embedded label="Loading checkout" />}>
           <Checkout />
         </Suspense>
       </>
@@ -357,9 +399,85 @@ function Finances({ page, base }: { page: string; base: string }) {
   );
 }
 
+function TenantProfile({ base, revision }: { base: string; revision: number }) {
+  const { user } = useAuth();
+  const [brokenPhoto, setBrokenPhoto] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+  if (!user) return null;
+  const name = user.displayName?.trim() || user.email?.split("@")[0] || "Tenant";
+  const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+  const joined = user.metadata?.creationTime;
+  const providers = user.providerData?.map(({ providerId }) =>
+    providerId === "google.com" ? "Google" : providerId === "password" ? "Email and password" : providerId
+  );
+  return (
+    <div className="@container space-y-5">
+      <section className="relative isolate flex flex-wrap items-center gap-5 overflow-hidden rounded-[1.35rem] bg-brand-navy p-6 text-white sm:p-8">
+        <img src="/buildings/Build3.jpg" alt="" className="absolute inset-0 -z-20 size-full object-cover object-center" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-r from-brand-ink via-brand-navy/90 to-brand-navy/45" />
+        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white/40 bg-brand-peach bg-clip-padding text-2xl font-bold text-brand-navy sm:size-24">
+          {user.photoURL && !brokenPhoto ? (
+            <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhoto(true)} className="size-full object-cover" />
+          ) : <span aria-hidden>{initials}</span>}
+        </div>
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest">
+            <span className="h-0.5 w-6 bg-brand-orange" />Tenant
+          </p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">{name}</h2>
+          {joined && <p className="mt-2 text-sm text-white/85">Member since {new Date(joined).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>}
+        </div>
+      </section>
+      <div className="grid gap-5 @3xl:grid-cols-2">
+        <section className={card}>
+          <h2 className={heading}>Account details</h2>
+          <dl className="mt-4 divide-y divide-brand-line">
+            {([
+              ["Full name", user.displayName || "Not provided", FiUser],
+              ["Email address", user.email || "Not provided", FiMail],
+              ["Sign-in method", providers?.join(", ") || "Unavailable", FiKey],
+            ] as const).map(([label, value, Icon]) => (
+              <div key={label} className="relative py-4 pl-9 last:pb-0">
+                <dt className={muted}><Icon className="absolute top-5 left-0 size-5 text-brand-rust" aria-hidden />{label}</dt>
+                <dd className="mt-1 flex items-center justify-between gap-2 font-medium wrap-anywhere">
+                  {value}
+                  {label === "Email address" && user.email && (
+                    <button type="button" aria-label="Copy email address" title="Copy email address"
+                      className="shrink-0 rounded-lg p-2 text-brand-muted hover:bg-brand-peach hover:text-brand-rust"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(value);
+                          setFeedback("Email copied");
+                        } catch {
+                          setFeedback("Select the email address to copy it manually.");
+                        }
+                      }}>
+                      <FiCopy aria-hidden />
+                    </button>
+                  )}
+                </dd>
+                {label === "Email address" && <dd role="status" className="text-xs text-brand-rust">{feedback}</dd>}
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className={card}>
+          <h2 className={heading + " mb-5"}>Rental details</h2>
+          <Finances key={revision} page="profile" base={base} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
 export default function TenantDashboard() {
   const { user } = useAuth();
-  const { role, loading, ownerStatus } = useUserInfo();
+  const { role, loading, ownerStatus, retry } = useUserInfo();
   const [revision, refresh] = useState(0);
   const { section = "" } = useParams();
   const page = [
@@ -374,7 +492,8 @@ export default function TenantDashboard() {
     ? section
     : "";
   const base = "/dashboard/" + (role || "user");
-  if (loading) return <p className="p-8">Loading...</p>;
+  if (loading) return <LoadingPage label="Opening your workspace" />;
+  if (retry) return <AccessRetry retry={retry} />;
   if (!user) return <Navigate to="/login" replace />;
   if (!role) return <p role="alert">Could not verify tenant access.</p>;
   if (role === "admin") return <Navigate to="/dashboard/admin" replace />;
@@ -401,11 +520,11 @@ export default function TenantDashboard() {
       }
     >
       {page === "saved" ? (
-        <Suspense fallback={<p>Loading saved apartments...</p>}>
+        <Suspense fallback={<LoadingPage embedded label="Loading saved apartments" />}>
           <Saved embedded />
         </Suspense>
       ) : page === "visits" ? (
-        <Visits embedded />
+        <Visits key={user.uid + ":" + revision} embedded />
       ) : page === "announcements" ? (
         <>
           <AccountUpdates key={user.uid} />
@@ -413,15 +532,7 @@ export default function TenantDashboard() {
           <Announcement />
         </>
       ) : page === "profile" ? (
-        <section className={card}>
-          <h2 className={heading}>My profile</h2>
-          <p className="mt-3">
-            <strong>Name:</strong> {user.displayName || "-"}
-          </p>
-          <p className="mt-2 wrap-anywhere">
-            <strong>Email:</strong> {user.email}
-          </p>
-        </section>
+        <TenantProfile key={user.uid} base={base} revision={revision} />
       ) : (
         <Finances key={page + user.uid + revision} page={page} base={base} />
       )}

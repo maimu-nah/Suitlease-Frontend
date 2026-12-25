@@ -1,3 +1,4 @@
+import LoadingPage from "../Components/LoadingPage";
 import { createBrowserRouter, Navigate, useLocation, Link } from "react-router";
 
 import MainLayout from "../pages/Layout/MainLayout";
@@ -27,6 +28,7 @@ function ApartmentRedirect() {
 const router = createBrowserRouter([
   {
     path: "/",
+    hydrateFallbackElement: <LoadingPage />,
     element: <Home></Home>,
     children: [
       {
@@ -140,6 +142,7 @@ const router = createBrowserRouter([
 
   {
     path: "dashboard/owner",
+    hydrateFallbackElement: <LoadingPage />,
     lazy: async () => {
       const { default: OwnerAccess } =
         await import("../pages/DashBoard/OwnerAccess");
@@ -154,6 +157,7 @@ const router = createBrowserRouter([
   },
   ...["user", "member"].map((role) => ({
     path: "dashboard/" + role + "/:section?",
+    hydrateFallbackElement: <LoadingPage />,
     lazy: async () => {
       const { default: TenantDashboard } =
         await import("../pages/DashBoard/TenantDashboard");
@@ -170,6 +174,7 @@ const router = createBrowserRouter([
   // Admin Dashboard
   {
     path: "dashboard/admin",
+    hydrateFallbackElement: <LoadingPage />,
     lazy: async () => {
       const { default: AdminDashboard } =
         await import("../pages/DashBoard/AdminDashboard");
@@ -207,10 +212,7 @@ const router = createBrowserRouter([
             await import("../pages/DashBoard/AdminDashboard");
           return {
             Component: () => (
-              <>
-                <PropertyManager admin />
-                <ListingAudit />
-              </>
+              <PropertyManager admin><ListingAudit /></PropertyManager>
             ),
           };
         },
@@ -252,13 +254,7 @@ const router = createBrowserRouter([
           const { Requests } = await import("../pages/OwnerRequest");
           return {
             Component: () => (
-              <>
-                <p className="mb-4 text-sm text-brand-muted">
-                  Contact the applicant before marking an inquiry reviewed. This
-                  does not publish an apartment.
-                </p>
-                <Requests team />
-              </>
+              <Requests team />
             ),
           };
         },

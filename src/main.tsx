@@ -1,3 +1,4 @@
+import FavoritesProvider from "./context/FavoritesProvider";
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -14,7 +15,9 @@ if(!root) throw new Error("Root element not found");
 createRoot(root).render(
   <StrictMode>
     <AuthProvider>
-      <RouterProvider router={router} />
+      <FavoritesProvider>
+        <RouterProvider router={router} />
+      </FavoritesProvider>
       <Toaster></Toaster>
     </AuthProvider>
   </StrictMode>,

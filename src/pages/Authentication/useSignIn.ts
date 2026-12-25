@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, type Path } from "react-router";
 import { sendEmailVerification } from "firebase/auth";
 import { isAxiosError } from "axios";
 import toast from "react-hot-toast";
@@ -17,7 +17,7 @@ function profileError(error: unknown) {
   return `Could not save your profile (HTTP ${status}). Please try again later.`;
 }
 
-export default function useSignIn(destination: "/apartments" | "/dashboard" | "/for-owners#list-property", listing?: { id: string; search: string }, requestOwnership = false) {
+export default function useSignIn(destination: Path | "/apartments" | "/dashboard" | "/for-owners#list-property", listing?: { id: string; search: string }, requestOwnership = false) {
   const { signIn, signInWithGoogle, logOut } = useAuth();
   const navigate = useNavigate();
   const [pending, setPending] = useState<"email" | "google" | null>(null);

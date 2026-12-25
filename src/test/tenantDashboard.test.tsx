@@ -1,5 +1,5 @@
 ﻿import { expect, test, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import TenantDashboard from "../pages/DashBoard/TenantDashboard";
 
@@ -12,7 +12,7 @@ vi.mock("../hooks/useUserInfo", () => ({
   default: () => ({ role: mocks.role }),
 }));
 
-function show(member: boolean, invoiceId?: string) {
+function show(member: boolean, invoiceId?: string, section = "") {
   mocks.role = member ? "member" : "user";
   const lease = {
     _id: "active",
@@ -40,7 +40,7 @@ function show(member: boolean, invoiceId?: string) {
           },
   }));
   render(
-    <MemoryRouter initialEntries={["/dashboard/" + mocks.role]}>
+    <MemoryRouter initialEntries={["/dashboard/" + mocks.role + section]}>
       <Routes>
         <Route
           path="/dashboard/:role/:section?"
@@ -50,6 +50,22 @@ function show(member: boolean, invoiceId?: string) {
     </MemoryRouter>,
   );
 }
+
+test("member profile shows initials and links to the current rental records", async () => {
+  show(true, undefined, "/profile");
+  expect(screen.getByText("ST")).toBeVisible();
+  expect(await screen.findByText("Apartment A-1")).toBeVisible();
+  const links = within(screen.getByRole("navigation", { name: "Rental shortcuts" }));
+  expect(links.getByText("Rent payments")).toHaveAttribute("href", "/dashboard/member/history");
+});
+
+test("applicant profile shows the pending apartment without a payment shortcut", async () => {
+  show(false, undefined, "/profile");
+  expect(await screen.findByText("Apartment B-2")).toBeVisible();
+  const links = within(screen.getByRole("navigation", { name: "Rental shortcuts" }));
+  expect(links.getByText("Agreements")).toHaveAttribute("href", "/dashboard/user/leases");
+  expect(links.queryByText("Rent payments")).toBeNull();
+});
 
 test("another lease's invoice does not mark current rent paid", async () => {
   show(true, "old-2026-12");

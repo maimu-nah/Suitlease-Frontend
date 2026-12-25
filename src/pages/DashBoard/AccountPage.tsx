@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router";
 import { api } from "../../api";
 import useUserInfo from "../../hooks/useUserInfo";
 import { Agreement } from "../../types";
+import useAuth from "../../hooks/useAuth";
 import PaymentHistory from "./PaymentHistory";
 
 function CurrentAgreement() {
@@ -35,20 +36,17 @@ function CurrentAgreement() {
 }
 
 export default function AccountPage({ section }: { section: "agreements" | "payments" }) {
+  const { user } = useAuth();
   const { role, loading } = useUserInfo();
   if (loading) return <p className="p-8">Loading account...</p>;
   if (!role) return <p role="alert" className="p-8">Could not load your account.</p>;
-  if (section === "agreements" && role === "admin") return <Navigate replace to="/dashboard/admin/requests" />;
+  if (section === "payments") return <PaymentHistory key={user?.uid} role={role} />;
+  if (role === "admin") return <Navigate replace to="/dashboard/admin/requests" />;
 
   return (
     <main className="mx-auto min-h-[55vh] max-w-4xl px-5 py-12">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold">{section === "agreements" ? "Agreements" : "Payments"}</h1>
-        {section === "payments" && role === "member" && (
-          <Link className="btn bg-amber-300" to="/dashboard/member/payment">Pay rent</Link>
-        )}
-      </div>
-      {section === "agreements" ? <CurrentAgreement /> : <PaymentHistory />}
+      <h1 className="mb-6 text-3xl font-semibold">Agreements</h1>
+      <CurrentAgreement />
     </main>
   );
 }

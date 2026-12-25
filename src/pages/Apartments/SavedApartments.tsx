@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { FiArrowRight, FiHeart, FiRefreshCw } from "react-icons/fi";
 import { isAxiosError } from "axios";
 import { publicApi } from "../../api";
-import { setFavorite, useSavedIds } from "../../hooks/useFavorite";
+import { useFavorites } from "../../hooks/useFavorite";
 import { ApartmentCard } from "./ApartmentCard";
 import type { Listing } from "./LeasePanel";
 
@@ -28,7 +28,14 @@ function EmptyList() {
 }
 
 export default function SavedApartments({embedded=false}:{embedded?:boolean}) {
-  const ids = useSavedIds();
+  const { uid, loading, error, retry } = useFavorites();
+  if (loading) return <p role="status">Loading saved apartments...</p>;
+  if (error) return <p role="alert">Could not load saved apartments. <button className="underline" onClick={retry}>Retry</button></p>;
+  return <SavedList key={uid ? "user:" + uid : "guest"} embedded={embedded} />;
+}
+
+function SavedList({ embedded }: { embedded: boolean }) {
+  const { ids, uid, setFavorite } = useFavorites();
   const [params, setParams] = useSearchParams();
   const sort = params.get("sort") === "high" ? "high" : "low";
   const loaded = useRef(new Set<string>());
@@ -72,9 +79,8 @@ export default function SavedApartments({embedded=false}:{embedded?:boolean}) {
     return () => controller.abort();
   }, [ids, retry]);
 
-  function remove(id: string, label: string) {
-    setRemoved({ id, label });
-    setFavorite(id, false);
+  async function remove(id: string, label: string) {
+    if (await setFavorite(id, false)) setRemoved({ id, label });
   }
 
   const homes = ids.map(id => items[id]).filter((item): item is Listing => typeof item === "object")
@@ -93,14 +99,13 @@ export default function SavedApartments({embedded=false}:{embedded?:boolean}) {
             My shortlist
           </p>
           <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight sm:text-3xl">Saved apartments<span className="text-brand-rust">.</span></h1></>}
-          <p className="mt-1.5 text-sm text-brand-muted">Saved in this browser on this device.</p>
+          <p className="mt-1.5 text-sm text-brand-muted">{uid ? "Saved to your account." : "Guest saves last until you reload or sign in."}</p>
         </header>
         {removed && !ids.includes(removed.id) && (
           <div role="status" className="fixed bottom-6 left-1/2 z-50 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-5 rounded-2xl bg-brand-navy px-5 py-3 text-sm text-white shadow-lg">
             {removed.label} removed
-            <button className="cursor-pointer font-semibold text-brand-peach underline" onClick={() => {
-              setFavorite(removed.id, true);
-              setRemoved(undefined);
+            <button className="cursor-pointer font-semibold text-brand-peach underline" onClick={async () => {
+              if (await setFavorite(removed.id, true)) setRemoved(undefined);
             }}>Undo</button>
           </div>
         )}

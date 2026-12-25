@@ -61,3 +61,19 @@ test("directory filters by account type and resets pagination", async () => {
     ),
   );
 });
+
+test("payment totals span all pages and pagination preserves receipt month and search", async () => {
+  get.mockResolvedValue({ data: {
+    amount: 20000, total: 16, pages: 2,
+    items: [{ email: "tenant@example.test", invoiceId: "lease-2026-11", date: "2026-12-01T01:00:00Z", amount: 900 }],
+  } });
+  render(<MemoryRouter initialEntries={["/dashboard/admin/payments?month=2026-12"]}><Directory payments /></MemoryRouter>);
+  await screen.findByText("$20,000.00");
+  expect(screen.getByText("$1,250.00")).toBeVisible();
+  fireEvent.click(screen.getByText("tenant@example.test"));
+  expect(screen.getByText("lease-2026-11")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Find a payment"), {target:{value:"tenant"}});
+  fireEvent.click(screen.getByText("Filter"));
+  fireEvent.click(await screen.findByText("Next"));
+  await waitFor(() => expect(get).toHaveBeenCalledWith("/admin/receipts?month=2026-12&q=tenant&page=2", expect.anything()));
+});

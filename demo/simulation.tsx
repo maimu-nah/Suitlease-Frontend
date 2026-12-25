@@ -133,8 +133,16 @@ const receipts = months.flatMap((month, i) =>
     amount: r.rent,
   })),
 );
+const favorites = new Map<string, Set<string>>();
+function saved() {
+  const uid = current()?.uid;
+  if (!uid) throw Error("Sign in required");
+  if (!favorites.has(uid)) favorites.set(uid, new Set());
+  return favorites.get(uid)!;
+}
 export const api = {
   async get(path) {
+    if (path === "/favorites") return { data: [...saved()] };
     const user = current();
     const url = new URL(path, "http://localhost");
     const filter = url.searchParams;
@@ -158,6 +166,7 @@ export const api = {
         ...r,
         email: records.find((a) => r.invoiceId.startsWith(a._id))?.email,
       }))
+      .filter(r => [r.email, r.invoiceId].join(" ").toLowerCase().includes((filter.get("q") || "").toLowerCase()))
       .reverse();
     const page = Number(filter.get("page") || 1);
     const data = {
@@ -174,6 +183,7 @@ export const api = {
       "/admin/receipts": {
         items: receiptsList.slice((page - 1) * 15, page * 15),
         total: receiptsList.length,
+        amount: receiptsList.reduce((sum, r) => sum + r.amount, 0),
         pages: Math.ceil(receiptsList.length / 15),
       },
       "/admin/summary": {
@@ -280,7 +290,7 @@ export const api = {
     return disabled();
   },
   patch: disabled,
-  put: disabled,
-  delete: disabled,
+  put: async path => path.startsWith("/favorites/") ? saved().add(path.split("/").pop()) : disabled(),
+  delete: async path => path.startsWith("/favorites/") ? saved().delete(path.split("/").pop()) : disabled(),
 };
 export const publicApi = api;
