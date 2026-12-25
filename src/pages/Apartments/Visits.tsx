@@ -8,9 +8,9 @@ type Entry = { _id: string; apartmentNo: string; unitId: string; demo: boolean; 
 type Visit = Entry & { start: string };
 type Inbox = { upcoming: Visit[]; messages: (Entry & { message: string })[] };
 
-export default function Visits() {
+export default function Visits({embedded=false,teamOnly=false}:{embedded?:boolean;teamOnly?:boolean}) {
   const { role } = useUserInfo();
-  const [team, setTeam] = useState(false);
+  const [team, setTeam] = useState(teamOnly);
   const [data, setData] = useState<Inbox>();
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -48,9 +48,9 @@ export default function Visits() {
   }
 
   return (
-    <main className="mx-auto min-h-[65dvh] max-w-4xl px-5 py-12 text-brand-navy">
-      <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">{team ? "Property team inbox" : "My visits & questions"}</h1>
-      {role === "admin" && <button className="mt-4 cursor-pointer underline" onClick={() => setTeam(!team)}>{team ? "My visits" : "Team inbox"}</button>}
+    <main className={embedded ? "rounded-2xl border border-brand-line bg-white px-6 pb-6 pt-1" : "mx-auto min-h-[65dvh] max-w-4xl px-5 py-12 text-brand-navy"}>
+      {!embedded && <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">{team ? "Property team inbox" : "My visits & questions"}</h1>}
+      {!teamOnly && role === "admin" && <button className="mt-4 cursor-pointer underline" onClick={() => setTeam(!team)}>{team ? "My visits" : "Team inbox"}</button>}
       {error && <p className="mt-6" role="alert">{error} <button className="cursor-pointer underline" onClick={() => setRefresh(n => n + 1)}>Refresh</button></p>}
       {!data && !error && <p role="status">Loading visits…</p>}
       {data && <>

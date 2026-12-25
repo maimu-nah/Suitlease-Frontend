@@ -17,7 +17,7 @@ const button =
   "inline-flex justify-center rounded-full bg-brand-navy px-6 py-3 font-medium text-white hover:bg-brand-ink disabled:opacity-50";
 const field = "mt-1 w-full rounded-xl border border-brand-line p-3 font-normal";
 
-function Requests({ team }: { team: boolean }) {
+export function Requests({ team }: { team: boolean }) {
   const [rows, setRows] = useState<Request[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

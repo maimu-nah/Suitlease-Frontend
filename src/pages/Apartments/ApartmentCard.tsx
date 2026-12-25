@@ -20,7 +20,7 @@ function Photo({ unit }: { unit: Apartment }) {
           <FiHome size={26} /> Photo unavailable
         </div>
       )}
-      {unit.sampleSet && <span className="absolute left-4 top-4 rounded-full bg-brand-ivory/95 px-3 py-1.5 text-xs font-medium">Sample listing</span>}
+      {unit.sampleSet && !("leased" in unit && unit.leased) && <span className="absolute left-4 top-4 rounded-full bg-brand-ivory/95 px-3 py-1.5 text-xs font-medium">Sample listing</span>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function ApartmentCard({ unit, onRemove }: { unit: Apartment; onRemove?: 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm transition-shadow hover:shadow-lg">
       <Photo unit={unit} />
-      {"leased" in unit && unit.leased === true && <p className="mx-5 mt-4 text-sm font-semibold text-brand-rust">Already leased</p>}
+      {"leased" in unit && unit.leased === true && <p className="absolute bottom-auto left-4 top-4 rounded-full bg-brand-navy px-3 py-1.5 text-xs font-semibold text-white">Rented</p>}
       <button type="button" aria-label={onRemove ? `Remove apartment ${unit.apartmentNo}` : `Save apartment ${unit.apartmentNo}`} aria-pressed={saved} onClick={onRemove ?? toggleSaved}
         className="absolute right-4 top-4 grid size-11 cursor-pointer place-items-center rounded-full bg-white shadow-sm hover:text-brand-rust aria-pressed:text-brand-rust">
         <FiHeart size={19} fill={saved ? "currentColor" : "none"} />

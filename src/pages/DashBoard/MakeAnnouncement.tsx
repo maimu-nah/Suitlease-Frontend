@@ -6,7 +6,7 @@ const MakeAnnouncement = () => {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
 
-  const handleSubmit = async (e:React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!title.trim() || !description.trim()) {
@@ -34,11 +34,22 @@ const MakeAnnouncement = () => {
 
   return (
     <div>
-      <h2 className="text-2xl font-semibold mb-4">Make Announcement</h2>
+      <h2 className="text-xl font-bold mb-2">New announcement</h2>
+      <p className="mb-6 text-sm text-brand-muted">
+        Published notices are visible to everyone. Leave out personal
+        information.
+      </p>
       <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
         <div>
-          <label className="block mb-1 font-medium">Title</label>
+          <label
+            htmlFor="announcement-title"
+            className="block mb-1 font-medium"
+          >
+            Title
+          </label>
           <input
+            id="announcement-title"
+            maxLength={200}
             type="text"
             className="input input-bordered w-full"
             value={title}
@@ -49,8 +60,15 @@ const MakeAnnouncement = () => {
         </div>
 
         <div>
-          <label className="block mb-1 font-medium">Description</label>
+          <label
+            htmlFor="announcement-description"
+            className="block mb-1 font-medium"
+          >
+            Description
+          </label>
           <textarea
+            id="announcement-description"
+            maxLength={5000}
             className="textarea textarea-bordered w-full"
             rows={4}
             value={description}
@@ -60,7 +78,10 @@ const MakeAnnouncement = () => {
           />
         </div>
 
-        <button type="submit" className="btn btn-outline">
+        <button
+          type="submit"
+          className="rounded-full bg-brand-navy px-5 py-3 text-sm font-medium text-white"
+        >
           Post Announcement
         </button>
       </form>

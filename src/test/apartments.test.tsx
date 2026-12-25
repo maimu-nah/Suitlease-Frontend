@@ -81,6 +81,8 @@ test("a direct listing link works without the catalog and blocks leased units", 
   mocks.get.mockResolvedValueOnce({ data: { ...listing, leased: true } });
   show(`/apartment/${listing._id}`);
   await screen.findByText("Already leased");
+  expect(screen.getByText("Rented")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Apply for lease" })).toBeDisabled();
   expect(mocks.get).toHaveBeenCalledWith(`/apartments/${listing._id}`, expect.anything());
   expect(screen.queryByText("Log in to apply")).toBeNull();
 });

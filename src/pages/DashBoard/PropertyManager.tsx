@@ -1,7 +1,16 @@
-﻿import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { Link } from "react-router";
-import { FiArrowLeft, FiPlus, FiHome } from "react-icons/fi";
+import {
+  FiArrowLeft,
+  FiPlus,
+  FiHome,
+  FiMapPin,
+  FiSearch,
+  FiLayers,
+  FiCheckCircle,
+  FiClock,
+} from "react-icons/fi";
 import { api } from "../../api";
 import { photoUrl, price } from "../Apartments/listing";
 import type { Apartment } from "../../types";
@@ -13,10 +22,18 @@ type Details = Partial<Apartment> & {
   number?: string;
   images?: string[];
   ownerEmail?: string;
+  history?: {
+    id: string;
+    date: string;
+    approved: boolean;
+    note: string;
+    reviewer: string;
+  }[];
 };
 type Row = Details & {
   _id: string;
   published?: boolean;
+  leased?: boolean;
   management?: {
     status: string;
     revision: string;
@@ -26,6 +43,7 @@ type Row = Details & {
 };
 type Portfolio = { buildings: Building[]; units: Row[] };
 type Team = {
+  rented?: Row[];
   pending: Row[];
   unassigned: Row[];
   owners: { email: string; ownership: { reference: string } }[];
@@ -283,6 +301,20 @@ function Review({ unit, save }: { unit: Details; save: Save }) {
     );
   return (
     <article className="space-y-4 wrap-anywhere">
+      {!!unit.history?.length && (
+        <details>
+          <summary>Decision history</summary>
+          <ul className="space-y-2 text-sm">
+            {[...unit.history].reverse().map((entry) => (
+              <li key={entry.id}>
+                {new Date(entry.date).toLocaleString()} ?{" "}
+                {entry.approved ? "Approved" : "Returned"} ? {entry.reviewer}
+                {entry.note && " ? " + entry.note}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <p>
         {unit.ownerEmail} · Unit {unit.number}
       </p>
@@ -389,39 +421,83 @@ export default function PropertyManager({
       setBusy(false);
     }
   };
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [buildingFilter, setBuildingFilter] = useState("");
+  const buildings = data && "buildings" in data ? data.buildings : [];
+  const currentBuilding = buildings.find(b => b._id === buildingFilter)
+    ?? (buildings.length === 1 ? buildings[0] : undefined);
+
   function rows(items: Row[]) {
     return items.length ? (
       items.map((row) => {
         const m = row.management,
-          latest = m?.draft || row;
+          latest = row.leased ? row : m?.draft || row;
+        const building = buildings.find(b => b._id === row.buildingId);
+        const photo = latest.images?.[0] || latest.apartmentImage || row.apartmentImage;
+        const number = row.number || latest.number || row.apartmentNo;
         return (
           <article
             key={row._id}
-            className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-line py-5"
+            className={
+              admin
+                ? "flex flex-wrap items-center justify-between gap-4 border-b border-brand-line py-5"
+                : "flex flex-wrap items-center gap-x-4 gap-y-3 py-4"
+            }
           >
-            <div className="min-w-0 wrap-anywhere">
+            {!admin && (
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-peach text-brand-rust sm:h-20 sm:w-24">
+                {photo ? (
+                  <img src={photoUrl(photo)} alt="" loading="lazy" className="size-full object-cover" />
+                ) : (
+                  <div className="text-center">
+                    <FiHome className="mx-auto size-5" aria-hidden />
+                    <span className="text-xs font-bold">{number?.split("-").pop()}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
               <h3 className="font-bold">{latest.name || row.apartmentNo}</h3>
               <p className="mt-1 text-sm text-brand-muted">
-                {row.apartmentNo} · {price.format(latest.rent!)}/mo
+                {!admin && building && <>{building.name} &middot; </>}
+                {number} &middot; {price.format(latest.rent!)}/mo
               </p>
-              <p className="mt-2 text-sm font-medium text-brand-rust">
+              {row.leased ? (
+                <span className="mt-2 inline-block rounded-full bg-brand-navy px-3 py-1 text-xs font-medium text-white">Rented</span>
+              ) : <p
+                className={
+                  "mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " +
+                  (m?.status === "pending" || m?.status === "rejected"
+                    ? "bg-brand-peach text-brand-rust"
+                    : row.published !== false
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-brand-ivory text-brand-muted")
+                }
+              >
                 {row.published === false ? "Offline" : "Live"} ·{" "}
                 {m?.status === "rejected"
                   ? "Changes requested"
-                  : m?.status || "Assigned"}
-              </p>
-              {m?.note && <p className="mt-1 text-sm">{m.note}</p>}
+                  : !admin && m?.status === "pending" ? "In review" : m?.status || "Assigned"}
+              </p>}
+              {!row.leased && m?.note && <p className="mt-1 text-sm">{m.note}</p>}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div
+              className={
+                admin
+                  ? "flex flex-wrap items-center gap-3"
+                  : "ml-auto flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:[&>a]:mr-auto"
+              }
+            >
               {row.published !== false && (
                 <Link
-                  className="text-sm underline"
+                  className="mr-2 text-sm font-medium text-brand-muted underline-offset-4 hover:underline"
                   to={"/apartment/" + row._id}
                 >
                   View live
                 </Link>
               )}
-              {!admin && row.published !== false && (
+              {!admin && !row.leased && row.published !== false && (
                 <button
                   className={secondary}
                   onClick={() => {
@@ -440,9 +516,13 @@ export default function PropertyManager({
                   Pause
                 </button>
               )}
-              <button className={button} onClick={() => edit(row._id)}>
-                {admin ? "Review" : "Edit"}
-              </button>
+              {row.leased ? (
+                !admin && <Link className={secondary} to="?view=tenants">Manage tenants</Link>
+              ) : (
+                <button className={button} onClick={() => edit(row._id)}>
+                  {admin ? "Review" : m?.status === "paused" ? "Edit & resubmit" : "Edit"}
+                </button>
+              )}
             </div>
           </article>
         );
@@ -476,7 +556,15 @@ export default function PropertyManager({
           </button>
         </p>
       )}
-      <fieldset disabled={busy} className="min-w-0 disabled:opacity-60">
+      <fieldset
+        disabled={busy}
+        className={
+          "min-w-0 disabled:opacity-60" +
+          (!admin && (unit || building)
+            ? " rounded-2xl border border-brand-line bg-white p-5 sm:p-7"
+            : "")
+        }
+      >
         {(unit || building) && (
           <button className={secondary + " mb-5"} onClick={back}>
             <FiArrowLeft /> Back
@@ -520,60 +608,153 @@ export default function PropertyManager({
           </form>
         ) : "buildings" in data ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-bold">
-                Buildings · {data.buildings.length}
-              </h2>
-              <button
-                className={secondary}
-                onClick={() => {
-                  back();
-                  setBuilding(true);
-                }}
-              >
-                <FiPlus /> Add building
-              </button>
-            </div>
-            <div className="my-5 grid gap-3 sm:grid-cols-2">
-              {data.buildings.map((b) => (
-                <div
-                  key={b._id}
-                  className="rounded-xl bg-brand-ivory p-4 wrap-anywhere"
+            <section className="rounded-3xl bg-brand-navy bg-[radial-gradient(ellipse_at_top_right,#355786,transparent_75%)] p-6 text-white sm:p-8">
+              <FiLayers
+                className="mb-4 size-10 rounded-xl bg-white/10 p-2.5 text-brand-orange"
+                aria-hidden
+              />
+              <h2 className="text-2xl font-bold">Your portfolio</h2>
+              <p className="mt-1 text-sm text-white/80">
+                Organize buildings and manage apartment listings.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  className={secondary}
+                  onClick={() => {
+                    back();
+                    setBuilding(true);
+                  }}
                 >
-                  <FiHome className="mb-3 text-brand-rust" />
-                  <strong>{b.name}</strong>
-                  <p className="text-sm text-brand-muted">{b.address}</p>
+                  <FiPlus /> Add building
+                </button>
+                <button
+                  className="inline-flex items-center gap-2 rounded-full bg-brand-peach px-4 py-2 text-sm font-semibold text-brand-ink disabled:opacity-50"
+                  disabled={!data.buildings.length}
+                  onClick={() => {
+                    back();
+                    setUnit({});
+                  }}
+                >
+                  <FiPlus /> Add apartment
+                </button>
+              </div>
+            </section>
+            <dl className="my-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(
+                [
+                  ["Buildings", data.buildings.length, FiLayers],
+                  ["Apartments", data.units.length, FiHome],
+                  [
+                    "Live listings",
+                    data.units.filter((u) => !u.leased && u.published !== false).length,
+                    FiCheckCircle,
+                  ],
+                  [
+                    "In review",
+                    data.units.filter((u) => !u.leased && u.management?.status === "pending")
+                      .length,
+                    FiClock,
+                  ],
+                ] as const
+              ).map(([label, count, Icon]) => (
+                <div
+                  key={label}
+                  className="rounded-2xl border border-brand-line bg-white p-4"
+                >
+                  <Icon className="mb-3 text-brand-rust" aria-hidden />
+                  <dt className="text-sm text-brand-muted">{label}</dt>
+                  <dd className="mt-1 text-2xl font-bold">{count}</dd>
                 </div>
               ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-line pt-6">
-              <h2 className="text-xl font-bold">
-                Apartments · {data.units.length}
-              </h2>
-              <button
-                disabled={!data.buildings.length}
-                className={button}
-                onClick={() => {
-                  back();
-                  setUnit({});
-                }}
-              >
-                <FiPlus /> Add apartment
-              </button>
-            </div>
-            {unit === undefined &&
-              data.units.length > 0 &&
-              !data.buildings.length && (
-                <p className="mt-4">
-                  Add a building before editing an assigned apartment.
-                </p>
-              )}
-            {rows(data.units)}
+            </dl>
+            <section className="rounded-2xl border border-brand-line bg-white px-4 pt-5 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-line pb-4">
+                <div className="min-w-0">
+                  <h2 className="text-xl font-bold">{currentBuilding?.name || "Apartments"}</h2>
+                  {currentBuilding && (
+                    <p className="mt-1 flex items-start gap-1.5 text-sm text-brand-muted wrap-anywhere">
+                      <FiMapPin className="mt-0.5 shrink-0 text-brand-rust" aria-hidden />
+                      {currentBuilding.address}
+                    </p>
+                  )}
+                </div>
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  {buildings.length > 1 && (
+                    <select
+                      aria-label="Filter by building"
+                      value={buildingFilter}
+                      onChange={e => setBuildingFilter(e.target.value)}
+                      className="min-w-0 max-w-full rounded-xl border border-brand-line bg-white px-3 py-2.5 text-sm max-sm:w-full sm:max-w-48"
+                    >
+                      <option value="">All buildings</option>
+                      {buildings.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+                    </select>
+                  )}
+                  <label className="relative min-w-36 flex-1">
+                    <FiSearch
+                      className="pointer-events-none absolute top-3.5 left-3 text-brand-muted"
+                      aria-hidden
+                    />
+                    <input
+                      type="search"
+                      aria-label="Search apartments"
+                      placeholder="Search apartments"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="w-full rounded-xl border border-brand-line bg-white py-2.5 pr-3 pl-9 text-sm"
+                    />
+                  </label>
+                  <select
+                    aria-label="Listing status"
+                    className="rounded-xl border border-brand-line bg-white px-3 py-2.5 text-sm"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="live">Live</option>
+                    <option value="rented">Rented</option>
+                    <option value="pending">In review</option>
+                    <option value="rejected">Changes requested</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                </div>
+              </div>
+              {(() => {
+                const filtered = data.units.filter(
+                  (u) =>
+                    (!buildingFilter || u.buildingId === buildingFilter) &&
+                    [u.name, u.management?.draft?.name, u.apartmentNo, u.number, buildings.find(b => b._id === u.buildingId)?.name]
+                      .join(" ")
+                      .toLowerCase()
+                      .includes(query.trim().toLowerCase()) &&
+                    (status === "all" ||
+                      (u.leased ? status === "rented" :
+                        (status === "live" && u.published !== false) ||
+                        (status === "offline" && u.published === false) ||
+                        u.management?.status === status)),
+                );
+                return filtered.length || !data.units.length ? (
+                  <div className="divide-y divide-brand-line">
+                    {rows(filtered)}
+                  </div>
+                ) : (
+                  <p className="py-6 text-sm text-brand-muted">
+                    No apartments match these filters.
+                  </p>
+                );
+              })()}
+            </section>
           </>
         ) : (
           <>
-            <h1 className="text-3xl font-bold">Listing reviews</h1>
+            <h2 className="text-xl font-bold">Awaiting publication</h2>
             {rows(data.pending)}
+            {!!data.rented?.length && (
+              <section className="mt-8">
+                <h2 className="text-xl font-bold">Rented apartments</h2>
+                {rows(data.rented.map(unit => ({ ...unit, leased: true })))}
+              </section>
+            )}
             <h2 className="mt-8 text-xl font-bold">
               Assign an existing apartment
             </h2>

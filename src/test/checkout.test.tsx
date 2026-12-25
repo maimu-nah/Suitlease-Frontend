@@ -8,7 +8,8 @@ const { post, confirmCardPayment, getElement } = vi.hoisted(() => ({
 
 vi.mock("../api", () => ({ api: { post } }));
 vi.mock("@stripe/react-stripe-js", () => ({
-  CardElement: () => <div>Card input</div>,
+  CardElement: ({ onChange }: { onChange: (event: { complete: boolean }) => void }) =>
+    <input aria-label="Card input" onChange={e => onChange({ complete: e.target.value === "valid" })} />,
   useStripe: () => ({ confirmCardPayment }),
   useElements: () => ({ getElement }),
 }));
@@ -21,17 +22,35 @@ beforeEach(() => {
 test("reviews the server price and confirms with the mounted card exactly once", async () => {
   const card = { mounted: true };
   getElement.mockReturnValue(card);
-  confirmCardPayment.mockResolvedValue({ paymentIntent: { status: "succeeded" } });
+  confirmCardPayment.mockResolvedValue({ paymentIntent: { id: "pi_demo", status: "succeeded" } });
   render(<CheckoutForm />);
   fireEvent.click(screen.getByText("Review rent"));
   const pay = await screen.findByText("Pay USD 123.45");
   expect(post).toHaveBeenCalledWith("/create-payment-intent", {});
   expect(confirmCardPayment).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Card input"), { target: { value: "partial" } });
+  expect(pay).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Card input"), { target: { value: "valid" } });
   fireEvent.click(pay);
   await screen.findByText(/Payment successful/);
+  await screen.findByText(/receipt is saved/);
+  expect(post).toHaveBeenLastCalledWith("/payments/confirm", { intentId: "pi_demo" });
   expect(confirmCardPayment).toHaveBeenCalledWith("secret", { payment_method: { card } });
   expect(confirmCardPayment).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("a receipt sync error does not offer another charge", async () => {
+  getElement.mockReturnValue({});
+  confirmCardPayment.mockResolvedValue({ paymentIntent: { id: "pi_demo", status: "succeeded" } });
+  render(<CheckoutForm />);
+  fireEvent.click(screen.getByRole("button"));
+  fireEvent.change(await screen.findByLabelText("Card input"), { target: { value: "valid" } });
+  post.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(screen.getByText("Pay USD 123.45"));
+  await screen.findByText(/Do not pay again/);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(confirmCardPayment).toHaveBeenCalledTimes(1);
 });
 
 test("refuses a malformed invoice", async () => {
@@ -40,7 +59,7 @@ test("refuses a malformed invoice", async () => {
   fireEvent.click(screen.getByRole("button"));
   await screen.findByRole("alert");
   expect(confirmCardPayment).not.toHaveBeenCalled();
-  expect(screen.queryByText("Card input")).toBeNull();
+  expect(screen.queryByLabelText("Card input")).toBeNull();
 });
 
 test("shows Stripe errors and keeps the invoice for retries", async () => {
@@ -48,7 +67,8 @@ test("shows Stripe errors and keeps the invoice for retries", async () => {
   confirmCardPayment.mockResolvedValue({ error: { message: "Card declined" } });
   render(<CheckoutForm />);
   fireEvent.click(screen.getByRole("button"));
-  fireEvent.click(await screen.findByText("Pay USD 123.45"));
+  fireEvent.change(await screen.findByLabelText("Card input"), { target: { value: "valid" } });
+  fireEvent.click(screen.getByText("Pay USD 123.45"));
   await screen.findByText("Card declined");
   expect(screen.getByRole("button")).toBeEnabled();
   expect(post).toHaveBeenCalledTimes(1);

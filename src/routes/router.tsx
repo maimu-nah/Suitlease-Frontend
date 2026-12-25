@@ -1,9 +1,4 @@
-﻿import {
-  createBrowserRouter,
-  Navigate,
-  useLocation,
-  Link,
-} from "react-router";
+import { createBrowserRouter, Navigate, useLocation, Link } from "react-router";
 
 import MainLayout from "../pages/Layout/MainLayout";
 import Home from "../pages/Home/Home";
@@ -11,22 +6,12 @@ import Apartments from "../pages/Apartments/Apartments";
 import Visits from "../pages/Apartments/Visits";
 import Login from "../pages/Authentication/Login";
 import Register from "../pages/Authentication/Register";
+import Notifications from "../pages/DashBoard/Notifications";
 import PrivateRoute from "./Privateroute";
 import RoleRoute from "./RoleRoute";
 import DashboardRedirect from "../pages/Layout/DashboardRedirect";
-import DashboardLayout from "../pages/Layout/DashboardLayOut";
-
-// User Dashboard Pages
-import UserProfile from "../pages/DashBoard/Profile";
-import UserAnnouncements from "../pages/DashBoard/Announcement";
-
-// Member Dashboard Pages
-import MemberProfile from "../pages/DashBoard/MemberProfile";
-import PaymentHistory from "../pages/DashBoard/PaymentHistory";
 
 // Admin Dashboard Pages
-import AdminProfile from "../pages/DashBoard/AdminProfile";
-import ManageMembers from "../pages/DashBoard/ManageMembers";
 import MakeAnnouncement from "../pages/DashBoard/MakeAnnouncement";
 import AgreementRequests from "../pages/DashBoard/AgreementRequests";
 import ManageCoupon from "../pages/DashBoard/ManageCoupon";
@@ -50,23 +35,49 @@ const router = createBrowserRouter([
       },
       {
         path: "saved-apartments",
-        lazy: async () => ({ Component: (await import("../pages/Apartments/SavedApartments")).default }),
+        lazy: async () => ({
+          Component: (await import("../pages/Apartments/SavedApartments"))
+            .default,
+        }),
       },
       {
         path: "visits",
-        element: <PrivateRoute><Visits /></PrivateRoute>,
+        element: (
+          <PrivateRoute>
+            <Visits />
+          </PrivateRoute>
+        ),
       },
       {
         path: "agreements",
-        element: <PrivateRoute><AccountPage section="agreements" /></PrivateRoute>,
+        element: (
+          <PrivateRoute>
+            <AccountPage section="agreements" />
+          </PrivateRoute>
+        ),
       },
       {
         path: "payments",
-        element: <PrivateRoute><AccountPage section="payments" /></PrivateRoute>,
+        element: (
+          <PrivateRoute>
+            <AccountPage section="payments" />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: "notifications",
+        element: (
+          <PrivateRoute>
+            <Notifications />
+          </PrivateRoute>
+        ),
       },
       {
         path: "apartment/:id",
-        lazy: async () => ({ Component: (await import("../pages/Apartments/ApartmentDetails")).default }),
+        lazy: async () => ({
+          Component: (await import("../pages/Apartments/ApartmentDetails"))
+            .default,
+        }),
       },
       {
         path: "apartment",
@@ -77,26 +88,35 @@ const router = createBrowserRouter([
         element: <Apartments />,
       },
       {
-        path: 'about',
-        element: <About></About>
+        path: "about",
+        element: <About></About>,
       },
       {
-        path: 'for-owners',
-        lazy: async () => ({ Component: (await import("../pages/ForOwners")).default }),
+        path: "for-owners",
+        lazy: async () => ({
+          Component: (await import("../pages/ForOwners")).default,
+        }),
       },
       {
-        path: 'addReview',
-        element: <PrivateRoute><AddReview></AddReview></PrivateRoute>
+        path: "addReview",
+        element: (
+          <PrivateRoute>
+            <AddReview></AddReview>
+          </PrivateRoute>
+        ),
       },
-
     ],
   },
   {
-    path:"*",
+    path: "*",
     element: (
       <main className="grid min-h-screen place-content-center gap-5 text-center">
-        <h1 className="text-2xl font-semibold sm:text-3xl">404 Â· Page not found</h1>
-        <Link className="underline" to="/">Back to home</Link>
+        <h1 className="text-2xl font-semibold sm:text-3xl">
+          404 — Page not found
+        </h1>
+        <Link className="underline" to="/">
+          Back to home
+        </Link>
       </main>
     ),
   },
@@ -111,82 +131,137 @@ const router = createBrowserRouter([
 
   {
     path: "dashboard",
-    element: <PrivateRoute><DashboardRedirect /></PrivateRoute>,
+    element: (
+      <PrivateRoute>
+        <DashboardRedirect />
+      </PrivateRoute>
+    ),
   },
 
-  { path: "dashboard/owner", lazy: async () => {
-    const { default: OwnerAccess } = await import("../pages/DashBoard/OwnerAccess");
-    return { Component: () => <PrivateRoute><OwnerAccess /></PrivateRoute> };
-  } },
-  // User Dashboard
   {
-    path: "dashboard/user",
-    element: <PrivateRoute><RoleRoute allowedRole="user"><DashboardLayout role="user" /></RoleRoute></PrivateRoute>,
-    children: [
-      {
-        index: true,
-        element: <UserProfile />,
-      },
-      {
-        path: "profile",
-        element: <UserProfile />,
-      },
-      {
-        path: "announcements",
-        element: <UserAnnouncements />,
-      },
-    ],
+    path: "dashboard/owner",
+    lazy: async () => {
+      const { default: OwnerAccess } =
+        await import("../pages/DashBoard/OwnerAccess");
+      return {
+        Component: () => (
+          <PrivateRoute>
+            <OwnerAccess />
+          </PrivateRoute>
+        ),
+      };
+    },
   },
-
-  // Member Dashboard
-  {
-    path: "dashboard/member",
-    element: <PrivateRoute><RoleRoute allowedRole="member"><DashboardLayout role="member" /></RoleRoute></PrivateRoute>,
-    children: [
-      {
-        index: true,
-        element: <MemberProfile />,
-      },
-      {
-        path: "profile",
-        element: <MemberProfile />,
-      },
-      {
-        path: "payment",
-        lazy: async () => ({ Component: (await import("../pages/DashBoard/MakePayment")).default }),
-      },
-      {
-        path: "history",
-        element: <PaymentHistory />,
-      },
-      {
-        path: "announcements",
-        element: <UserAnnouncements />,
-      },
-    ],
-  },
+  ...["user", "member"].map((role) => ({
+    path: "dashboard/" + role + "/:section?",
+    lazy: async () => {
+      const { default: TenantDashboard } =
+        await import("../pages/DashBoard/TenantDashboard");
+      return {
+        Component: () => (
+          <PrivateRoute>
+            <TenantDashboard />
+          </PrivateRoute>
+        ),
+      };
+    },
+  })),
 
   // Admin Dashboard
   {
     path: "dashboard/admin",
-    element: <PrivateRoute><RoleRoute allowedRole="admin"><DashboardLayout role="admin" /></RoleRoute></PrivateRoute>,
+    lazy: async () => {
+      const { default: AdminDashboard } =
+        await import("../pages/DashBoard/AdminDashboard");
+      return {
+        Component: () => (
+          <PrivateRoute>
+            <RoleRoute allowedRole="admin">
+              <AdminDashboard />
+            </RoleRoute>
+          </PrivateRoute>
+        ),
+      };
+    },
     children: [
       {
         index: true,
-        element: <AdminProfile />,
+        lazy: async () => ({
+          Component: (await import("../pages/DashBoard/AdminDashboard"))
+            .Overview,
+        }),
       },
       {
         path: "profile",
-        element: <AdminProfile />,
+        lazy: async () => ({
+          Component: (await import("../pages/DashBoard/AdminDashboard"))
+            .AdminAccount,
+        }),
       },
       {
-        path: "properties", lazy: async () => {
-          const { default: PropertyManager } = await import("../pages/DashBoard/PropertyManager");
-          return { Component: () => <div className="p-6"><PropertyManager admin /></div> };
-        } },
-      { path: "owners", lazy: async () => ({ Component: (await import("../pages/DashBoard/OwnerAccess")).OwnerReviews }) },
-      { path: "members",
-        element: <ManageMembers />,
+        path: "properties",
+        lazy: async () => {
+          const { default: PropertyManager } =
+            await import("../pages/DashBoard/PropertyManager");
+          const { ListingAudit } =
+            await import("../pages/DashBoard/AdminDashboard");
+          return {
+            Component: () => (
+              <>
+                <PropertyManager admin />
+                <ListingAudit />
+              </>
+            ),
+          };
+        },
+      },
+      {
+        path: "owners",
+        lazy: async () => ({
+          Component: (await import("../pages/DashBoard/OwnerAccess"))
+            .OwnerReviews,
+        }),
+      },
+      {
+        path: "permissions",
+        lazy: async () => {
+          const { Directory } =
+            await import("../pages/DashBoard/AdminDashboard");
+          return { Component: () => <Directory access /> };
+        },
+      },
+      { path: "visits", element: <Visits embedded teamOnly /> },
+      {
+        path: "members",
+        lazy: async () => ({
+          Component: (await import("../pages/DashBoard/AdminDashboard"))
+            .Directory,
+        }),
+      },
+      {
+        path: "payments",
+        lazy: async () => {
+          const { Directory } =
+            await import("../pages/DashBoard/AdminDashboard");
+          return { Component: () => <Directory payments /> };
+        },
+      },
+      {
+        path: "inquiries",
+        lazy: async () => {
+          const { Requests } = await import("../pages/OwnerRequest");
+          return {
+            Component: () => (
+              <>
+                <p className="mb-4 text-sm text-brand-muted">
+                  Contact the applicant before marking an inquiry reviewed. This
+                  does not publish an apartment.
+                </p>
+                <Requests team />
+              </>
+            ),
+          };
+        },
       },
       {
         path: "announcements",

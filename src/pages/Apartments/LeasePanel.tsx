@@ -49,7 +49,12 @@ function Application({ unit, search }: { unit: Listing; search: string }) {
     }
   }
 
-  if (unit.leased) return <Link className={action} to="/apartments">Browse other apartments</Link>;
+  if (unit.leased) return (
+    <div className="space-y-3">
+      <button disabled className={action + " w-full cursor-not-allowed opacity-60"}>Apply for lease</button>
+      <Link className="block text-center font-medium text-brand-rust hover:underline" to="/apartments">Browse other apartments</Link>
+    </div>
+  );
   if (!(unit.rent > 0)) return <p>Applications are paused until rent is confirmed.</p>;
   if (loading) return <p role="status">Checking account…</p>;
   if (!user) return (
@@ -86,6 +91,7 @@ export default function LeasePanel({ unit, search }: { unit: Listing; search: st
   const home = demoProfile(unit);
   return (
     <aside aria-label="Lease application" className="rounded-3xl border border-brand-line bg-white p-6 shadow-sm xl:p-8">
+      {unit.leased && <span className="mb-4 inline-block rounded-full bg-brand-navy px-3 py-1 text-sm font-semibold text-white">Rented</span>}
       <p className="text-sm font-medium text-brand-muted">Monthly rent · USD</p>
       <p className="mt-2 font-heading text-2xl font-bold tracking-tight sm:text-3xl">
         {unit.rent > 0 ? price.format(unit.rent) : "Not listed"}

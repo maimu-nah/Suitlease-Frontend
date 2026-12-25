@@ -71,5 +71,14 @@ test("owner sees billed and paid amounts separately and refreshes after a decisi
   });
   fireEvent.click(screen.getByText("Tenants"));
   await screen.findByText(/No payment recorded/);
+  expect(screen.getByText("0 of 1 paid")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Paid 0/ }));
+  expect(screen.queryByText(lease.email)).toBeNull();
+  fireEvent.click(screen.getByText("Clear filters"));
+  expect(screen.getByText(lease.email).getAttribute("href")).toBe("mailto:" + lease.email);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "missing" } });
+  expect(screen.queryByText(lease.email)).toBeNull();
+  fireEvent.click(screen.getByText("Clear filters"));
+  expect(screen.getByText(lease.email)).toBeTruthy();
   confirm.mockRestore();
 });

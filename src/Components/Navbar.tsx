@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useLocation } from "react-router";
-import { FiGrid, FiArrowUpRight, FiCalendar, FiCreditCard, FiFileText, FiHeart, FiLogOut, FiMenu, FiX } from "react-icons/fi";
+import { FiGrid, FiArrowUpRight, FiBell, FiCalendar, FiCreditCard, FiFileText, FiHeart, FiLogOut, FiMenu, FiX } from "react-icons/fi";
 import { useSavedIds } from "../hooks/useFavorite";
+import { useAnnouncementInbox } from "../hooks/useAnnouncements";
 import useAuth from "../hooks/useAuth";
 import BrandLogo from "./BrandLogo";
 
@@ -21,10 +22,12 @@ export default function Navbar() {
   const { user, logOut, loading } = useAuth();
   const { pathname, hash } = useLocation();
   const count = useSavedIds().length;
+  const { unseen } = useAnnouncementInbox();
   const [open, setOpen] = useState<"mobile" | "profile" | null>(null);
   const profile = useRef<HTMLButtonElement>(null);
   const mobile = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(null);
+  const dashboard = user ? "/dashboard" : "/login";
 
   const navigation = links.map(([label, to]) => (
     <Link
@@ -65,6 +68,12 @@ export default function Navbar() {
         </Link>
         <div className="hidden items-center gap-7 lg:flex lg:text-[15px] xl:gap-10 xl:text-base">{navigation}</div>
         <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:gap-3 xl:gap-5">
+          <Link to={dashboard} onClick={close} aria-label={`Notifications (${unseen} new)`}
+            aria-current={pathname.startsWith("/dashboard") ? "page" : undefined}
+            className="relative hidden size-10 place-items-center rounded-full hover:bg-brand-peach aria-current:bg-brand-peach aria-current:text-brand-rust sm:grid">
+            <FiBell size={20} />
+            {unseen > 0 && <span className="absolute -right-1 -top-0.5 min-w-4 rounded-full bg-brand-rust px-1 text-center text-[10px] leading-4 text-white">{unseen}</span>}
+          </Link>
           <Link to="/saved-apartments" onClick={close} aria-label={`Saved apartments (${count})`}
             aria-current={pathname === "/saved-apartments" ? "page" : undefined}
             className="relative hidden size-10 place-items-center rounded-full hover:bg-brand-peach aria-current:bg-brand-peach aria-current:text-brand-rust sm:grid">
@@ -127,6 +136,9 @@ export default function Navbar() {
             <div hidden={open !== "mobile"} id="mobile-links" className={menu}>
               <div className="flex flex-col">
                 {navigation}
+                <Link className={item} to={dashboard} onClick={close}>
+                  <FiBell /> Notifications{unseen > 0 ? ` (${unseen})` : ""}
+                </Link>
                 <Link className={item + " sm:hidden"} to="/saved-apartments" onClick={close}>
                   <FiHeart /> Saved apartments ({count})
                 </Link>

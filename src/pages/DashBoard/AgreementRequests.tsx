@@ -1,107 +1,142 @@
-import { useEffect, useState } from "react";
-import { api as axios } from "../../api";
-import { toast } from "react-hot-toast";
+﻿import { useEffect, useState } from "react";
+import { isAxiosError } from "axios";
+import { api } from "../../api";
 import { Agreement } from "../../types";
+import { price } from "../Apartments/listing";
 
-interface DecisionParams{
-  id:string;
-  accepted:boolean;
-}
-
-const AgreementRequests = () => {
-  const [requests, setRequests] = useState<Agreement[]>([]);
-
+export default function AgreementRequests() {
+  const [rows, setRows] = useState<Agreement[]>();
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [retry, refresh] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   useEffect(() => {
-    // Fetch all pending agreements
-    axios.get("/api/agreements/pending")
-      .then(res => {
-        setRequests(res.data || []);
+    const controller = new AbortController();
+    api
+      .get<Agreement[]>("/api/agreements/pending", {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setRows(data);
       })
       .catch(() => {
-        toast.error("Failed to fetch agreement requests");
+        if (!controller.signal.aborted)
+          setError("Could not load the agreement queue.");
       });
-  }, []);
-
-  const handleDecision = async ({ id, accepted }: DecisionParams) => {
-
+    return () => controller.abort();
+  }, [retry]);
+  async function decide(row: Agreement, accepted: boolean) {
+    if (
+      !window.confirm(
+        (accepted ? "Approve" : "Decline") +
+          " the request from " +
+          row.email +
+          " for " +
+          row.apartmentNo +
+          " at " +
+          price.format(row.rent) +
+          "/month?",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
-      const { data } = await axios.patch(`/agreements/respond/${id}`, {
-        accepted,
-      });
-
-      if (data.success) {
-        toast.success(`Request ${accepted ? "accepted" : "rejected"} successfully`);
-        setRequests(prev => prev.filter(req => req._id !== id));
-      } else {
-        toast.error(data.message || "Something went wrong");
-      }
-    } catch {
-      toast.error("Failed to process the request");
+      await api.patch("/agreements/respond/" + row._id, { accepted });
+      setRows((list) => list?.filter((item) => item._id !== row._id));
+      setNotice(accepted ? "Agreement approved." : "Request declined.");
+    } catch (e) {
+      setError(
+        (isAxiosError(e) && e.response?.data?.message) ||
+          "Could not update this agreement. Refresh the queue and try again.",
+      );
+    } finally {
+      setBusy(false);
     }
-  };
-
-
-
-  return (
-    <div>
-      <h2 className="text-2xl font-semibold mb-4">Agreement Requests</h2>
-
-      {requests.length === 0 ? (
-        <p>No pending requests.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="table w-full">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Floor</th>
-                <th>Block</th>
-                <th>Room</th>
-                <th>Rent</th>
-                <th>Date</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map(req => (
-                <tr key={req._id}>
-                  <td>{req.name}</td>
-                  <td>{req.email}</td>
-                  <td>{req.floor ?? req.floorNo}</td>
-                  <td>{req.block ?? req.blockName}</td>
-                  <td>{req.apartmentNo}</td>
-                  <td>{req.rent}</td>
-                  <td>{new Date(parseInt(req._id!.substring(0, 8), 16) * 1000).toLocaleDateString()}</td>
-                  <td className="flex gap-2">
-
-
-                    <button
-                      onClick={() =>
-                        handleDecision({ id: req._id!, accepted: true })
-                      }
-                      className="btn btn-sm btn-success"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      onClick={() =>
-                        handleDecision({ id: req._id!, accepted: false })
-                      }
-                      className="btn btn-sm btn-error"
-                    >
-                      Reject
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+  }
+  const filtered = rows?.filter((row) =>
+    [row.email, row.name, row.apartmentNo]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
-};
-
-export default AgreementRequests;
-
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-xl font-bold">
+          Pending agreements {rows && " · " + rows.length}
+        </h2>
+        <input
+          type="search"
+          aria-label="Search agreements"
+          placeholder="Name, email or apartment"
+          className="w-full rounded-xl border border-brand-line p-3 text-sm sm:w-72"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="mt-4 text-brand-rust">
+          {error}{" "}
+          <button
+            onClick={() => {
+              setError("");
+              refresh((n) => n + 1);
+            }}
+            className="underline"
+          >
+            Refresh
+          </button>
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-4">
+          {notice}
+        </p>
+      )}
+      {!rows && !error && <p className="mt-5">Loading agreements…</p>}
+      {filtered?.length === 0 && (
+        <p className="mt-6 text-brand-muted">
+          {rows?.length ? "No matches." : "No pending requests."}
+        </p>
+      )}
+      {filtered?.map((row) => (
+        <article
+          key={row._id}
+          className="mt-5 flex flex-wrap items-center gap-4 border-t border-brand-line pt-5"
+        >
+          <div className="min-w-0 flex-1 basis-44 wrap-anywhere">
+            <h3 className="font-bold">{row.name || "Applicant"}</h3>
+            <p className="text-sm text-brand-muted">{row.email}</p>
+          </div>
+          <div className="flex-1 basis-44">
+            <strong>Apartment {row.apartmentNo}</strong>
+            <p className="text-sm text-brand-muted">
+              {price.format(row.rent)}/mo{" "}
+              {row.createdAt &&
+                " · " + new Date(row.createdAt).toLocaleDateString()}
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            <button
+              className="text-sm font-medium text-brand-rust"
+              disabled={busy}
+              onClick={() => decide(row, false)}
+            >
+              Decline
+            </button>
+            <button
+              className="rounded-full bg-brand-navy px-5 py-3 text-sm font-medium text-white disabled:opacity-50"
+              disabled={busy}
+              onClick={() => decide(row, true)}
+            >
+              Approve
+            </button>
+          </div>
+        </article>
+      ))}
+    </>
+  );
+}

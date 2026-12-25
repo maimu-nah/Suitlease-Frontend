@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
-  FiArrowUpRight,
+  FiSearch,
+  FiMail,
   FiGrid,
   FiHome,
   FiUsers,
   FiFileText,
   FiDollarSign,
-  FiRefreshCw,
   FiArrowRight,
 } from "react-icons/fi";
 import { isAxiosError } from "axios";
-import BrandLogo from "../../Components/BrandLogo";
+import Workspace, { panelStyle } from "./Workspace";
 import { api } from "../../api";
 import { price } from "../Apartments/listing";
 
@@ -39,8 +39,7 @@ type Portfolio = {
   buildings: unknown[];
   units: { apartmentNo: string | number; published?: boolean }[];
 };
-const panel =
-  "min-w-0 rounded-2xl border border-brand-line bg-white p-5 shadow-sm shadow-brand-navy/5 sm:p-6";
+const panel = panelStyle;
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-full bg-brand-navy px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-ink disabled:opacity-50";
 const muted = "text-sm text-brand-muted";
@@ -67,83 +66,33 @@ export default function OwnerDashboard({ role }: { role: string }) {
     views.find(([id]) => id === params.get("view")) || views[0];
   const [revision, refresh] = useState(0);
   return (
-    <main className="min-h-dvh bg-brand-ivory text-brand-navy">
-      <div className="mx-auto max-w-[1560px] px-4 sm:px-8 lg:px-12">
-        <header className="flex items-center justify-between gap-3 border-b border-brand-line py-5">
-          <Link to="/">
-            <BrandLogo />
+    <Workspace
+      workspace="Owner"
+      tabs={views}
+      active={view}
+      href={(id) => "?view=" + id}
+      title={title}
+      switchTo={"/dashboard/" + role}
+      switchLabel="Tenant dashboard"
+      refresh={view !== "properties" ? () => refresh((n) => n + 1) : undefined}
+      action={
+        view !== "properties" && (
+          <Link className={primary} to="?view=properties">
+            Manage properties <FiArrowRight />
           </Link>
-          <Link
-            className="inline-flex items-center gap-2 text-sm font-medium hover:text-brand-rust"
-            to={"/dashboard/" + role}
-          >
-            Tenant dashboard <FiArrowUpRight />
-          </Link>
-        </header>
-        <div className="grid items-start gap-6 py-5 lg:grid-cols-[235px_minmax(0,1fr)] lg:gap-9 lg:py-9">
-          <nav
-            className="min-w-0 rounded-2xl border border-brand-line bg-white p-2 lg:sticky lg:top-6 lg:p-4"
-            aria-label="Owner dashboard"
-          >
-            <p className="hidden px-3 pt-3 pb-5 text-xs font-semibold uppercase tracking-[.18em] text-brand-rust lg:block">
-              Owner workspace
-            </p>
-            <div className="flex gap-1 overflow-x-auto lg:flex-col">
-              {views.map(([id, name, Icon]) => (
-                <Link
-                  key={id}
-                  to={"?view=" + id}
-                  aria-current={view === id ? "page" : undefined}
-                  className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-3.5 text-sm font-medium hover:bg-brand-ivory aria-[current=page]:bg-brand-navy aria-[current=page]:text-white aria-[current=page]:hover:bg-brand-navy"
-                >
-                  <Icon
-                    size={18}
-                    className={view === id ? "text-brand-orange" : ""}
-                  />
-                  {name}
-                </Link>
-              ))}
-            </div>
-          </nav>
-          <div className="min-w-0 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[.16em] text-brand-rust">
-                  Property owner
-                </p>
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {title}
-                </h1>
-              </div>
-              {view !== "properties" && (
-                <div className="flex items-center gap-3">
-                  <button
-                    aria-label="Refresh dashboard"
-                    title="Refresh dashboard"
-                    className="rounded-full border border-brand-line bg-white p-3"
-                    onClick={() => refresh((n) => n + 1)}
-                  >
-                    <FiRefreshCw />
-                  </button>
-                  <Link className={primary} to="?view=properties">
-                    Manage properties <FiArrowRight />
-                  </Link>
-                </div>
-              )}
-            </div>
-            {view === "properties" ? (
-              <div className={panel}>
-                <Suspense fallback="Loading properties…">
-                  <PropertyManager />
-                </Suspense>
-              </div>
-            ) : (
-              <Report key={view + revision} view={view} />
-            )}
-          </div>
+        )
+      }
+    >
+      {view === "properties" ? (
+        <div className="min-w-0">
+          <Suspense fallback="Loading properties…">
+            <PropertyManager />
+          </Suspense>
         </div>
-      </div>
-    </main>
+      ) : (
+        <Report key={view + revision} view={view} />
+      )}
+    </Workspace>
   );
 }
 
@@ -176,6 +125,25 @@ function Report({ view }: { view: string }) {
       });
     return () => controller.abort();
   }, [revision]);
+  async function endLease(record: Agreement) {
+    if (busy || !window.confirm(
+      "End the lease for " + record.email + " in " + record.apartmentNo +
+      " now? Rent checkout will stop and the listing will stay offline until resubmitted and approved."
+    )) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api.post("/owner/agreements/" + record._id + "/end", {});
+      setNotice("Lease ended. Open Properties to resubmit the apartment.");
+      setData(undefined);
+      reload(n => n + 1);
+    } catch {
+      setError("Could not end the lease. Refresh to check its current status.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function decide(record: Agreement, accepted: boolean) {
     if (
       !window.confirm(
@@ -246,10 +214,17 @@ function Report({ view }: { view: string }) {
   );
   const current = months[months.length - 1];
   const collected = totals[totals.length - 1] || 0;
-  const paid = new Set(receipts.map((r) => r.invoiceId));
+
   const overview = view === "overview";
-  const tenants = view === "tenants";
-  const people = tenants ? leases : requests;
+  if (view === "tenants") {
+    return (
+      <>
+        {messages}
+        <TenantDirectory busy={busy} endLease={endLease} leases={leases} receipts={receipts} current={current} />
+      </>
+    );
+  }
+  const people = requests;
   const filtered = overview
     ? people.slice(0, 4)
     : people.filter((r) =>
@@ -262,7 +237,10 @@ function Report({ view }: { view: string }) {
     [
       "Apartments",
       units.length,
-      buildings.length + (buildings.length === 1 ? " registered building" : " registered buildings"),
+      buildings.length +
+        (buildings.length === 1
+          ? " registered building"
+          : " registered buildings"),
       "properties",
       FiHome,
     ],
@@ -298,15 +276,21 @@ function Report({ view }: { view: string }) {
               key={id}
               to={"?view=" + id}
               className={
-                "min-w-0 rounded-2xl border p-4 transition hover:shadow-md sm:p-5 " +
+                "group min-w-0 rounded-[1.35rem] border p-4 transition hover:-translate-y-0.5 hover:shadow-md sm:p-5 " +
                 (i === 0
-                  ? "border-brand-navy bg-brand-navy text-white"
-                  : "border-brand-line bg-white")
+                  ? "border-brand-navy bg-brand-navy bg-[radial-gradient(ellipse_at_top_right,#355786,transparent_75%)] text-white"
+                  : "border-brand-navy/10 bg-white")
               }
             >
               <div className="flex items-center justify-between gap-1 text-sm font-medium">
                 {name}
-                <Icon className="shrink-0 text-brand-orange" size={18} />
+                <Icon
+                  className={
+                    i === 0
+                      ? "size-9 shrink-0 rounded-xl bg-white/10 p-2 text-white"
+                      : "size-9 shrink-0 rounded-xl bg-brand-peach p-2 text-brand-rust"
+                  }
+                />
               </div>
               <strong className="mt-4 block font-heading text-2xl tracking-tight wrap-anywhere sm:text-3xl">
                 {value}
@@ -324,7 +308,7 @@ function Report({ view }: { view: string }) {
         </div>
       )}
       {(overview || view === "income") && (
-        <div className={overview ? "grid gap-5 xl:grid-cols-[1.6fr_1fr]" : ""}>
+        <div className={overview ? "grid gap-5 md:grid-cols-[1.45fr_1fr]" : ""}>
           <section className={panel}>
             <h2 className={heading}>Rent collected</h2>
             <p className={muted}>By invoice month · Last six months · USD</p>
@@ -335,7 +319,7 @@ function Report({ view }: { view: string }) {
                   className="min-w-0 text-center"
                   title={month(m) + " · " + price.format(totals[i])}
                 >
-                  <div className="flex h-40 flex-col items-center justify-end border-b border-brand-line">
+                  <div className="flex h-40 bg-[repeating-linear-gradient(to_top,transparent_0_39px,#f1f2f5_39px_40px)] flex-col items-center justify-end border-b border-brand-line">
                     <span
                       className="mb-2 text-[10px] font-medium sm:text-xs"
                       aria-label={price.format(totals[i])}
@@ -372,15 +356,19 @@ function Report({ view }: { view: string }) {
               <h2 className={heading}>Occupancy</h2>
               <div className="mt-5 flex flex-wrap items-center justify-around gap-5">
                 <div
-                  className="grid size-32 place-items-center rounded-full"
+                  className="grid size-36 place-items-center rounded-full"
                   style={{
                     background:
                       "conic-gradient(var(--color-brand-navy) " +
                       percent +
+                      "%, var(--color-brand-orange) 0 " +
+                      (units.length
+                        ? ((occupied.size + available) / units.length) * 100
+                        : 0) +
                       "%, var(--color-brand-line) 0)",
                   }}
                 >
-                  <div className="grid size-24 place-content-center rounded-full bg-white text-center">
+                  <div className="grid size-28 place-content-center rounded-full bg-white text-center">
                     <strong className="text-2xl">
                       {units.length ? percent + "%" : "—"}
                     </strong>
@@ -392,9 +380,21 @@ function Report({ view }: { view: string }) {
                     ["Occupied", occupied.size],
                     ["Available", available],
                     ["Offline", offline],
-                  ].map(([name, n]) => (
+                  ].map(([name, n], i) => (
                     <div key={name} className="flex justify-between gap-2">
-                      <dt>{name}</dt>
+                      <dt className="flex items-center gap-2">
+                        <span
+                          className={
+                            "size-2.5 rounded-full " +
+                            [
+                              "bg-brand-navy",
+                              "bg-brand-orange",
+                              "bg-brand-line",
+                            ][i]
+                          }
+                        />
+                        {name}
+                      </dt>
                       <dd className="font-bold">{n}</dd>
                     </div>
                   ))}
@@ -427,7 +427,7 @@ function Report({ view }: { view: string }) {
               >
                 <div>
                   <strong>
-                    {lease?.apartmentNo} · {month(receipt.invoiceId.slice(-7))}
+                    {lease?.apartmentNo ?? "Past lease"} · {month(receipt.invoiceId.slice(-7))}
                   </strong>
                   <p className={muted}>Paid {date(receipt.date)}</p>
                 </div>
@@ -440,7 +440,7 @@ function Report({ view }: { view: string }) {
         <section className={panel}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className={heading}>
-              {tenants ? "Active tenants" : "Pending agreements"} ·{" "}
+              Pending agreements ·{" "}
               {people.length}
             </h2>
             {overview ? (
@@ -465,9 +465,7 @@ function Report({ view }: { view: string }) {
             <p className="mt-5 text-sm text-brand-muted">
               {people.length
                 ? "No matches."
-                : tenants
-                  ? "Approved tenants will appear here."
-                  : "No agreements awaiting review."}
+                : "No agreements awaiting review."}
             </p>
           )}
           {filtered.map((r) => (
@@ -490,54 +488,164 @@ function Report({ view }: { view: string }) {
                 <strong>{r.apartmentNo}</strong>
                 <p className={muted}>
                   {price.format(r.rent)}/mo ·{" "}
-                  {date(tenants ? r.processedAt : r.createdAt)}
+                  {date(r.createdAt)}
                 </p>
               </div>
-              {tenants ? (
-                <span className="rounded-full bg-brand-ivory px-3 py-2 text-sm">
-                  {month(current)} ·{" "}
-                  {paid.has(r._id + "-" + current)
-                    ? "Paid"
-                    : "No payment recorded"}
-                </span>
-              ) : (
-                <div className="flex items-center gap-4">
-                  <button
-                    disabled={busy}
-                    className="text-sm font-medium text-brand-rust"
-                    onClick={() => decide(r, false)}
-                  >
-                    Decline
-                  </button>
-                  <button
-                    className={primary}
-                    disabled={
-                      busy ||
-                      occupied.has(r.apartmentNo) ||
-                      !units.some(
-                        (u) =>
-                          u.apartmentNo === r.apartmentNo &&
-                          u.published !== false,
-                      )
-                    }
-                    onClick={() => decide(r, true)}
-                  >
-                    {occupied.has(r.apartmentNo)
-                      ? "Occupied"
-                      : units.some(
-                            (u) =>
-                              u.apartmentNo === r.apartmentNo &&
-                              u.published !== false,
-                          )
-                        ? "Approve"
-                        : "Offline"}
-                  </button>
-                </div>
-              )}
+              <div className="flex items-center gap-4">
+                <button
+                  disabled={busy}
+                  className="text-sm font-medium text-brand-rust"
+                  onClick={() => decide(r, false)}
+                >
+                  Decline
+                </button>
+                <button
+                  className={primary}
+                  disabled={
+                    busy ||
+                    occupied.has(r.apartmentNo) ||
+                    !units.some(
+                      (u) =>
+                        u.apartmentNo === r.apartmentNo &&
+                        u.published !== false,
+                    )
+                  }
+                  onClick={() => decide(r, true)}
+                >
+                  {occupied.has(r.apartmentNo)
+                    ? "Occupied"
+                    : units.some(
+                          (u) =>
+                            u.apartmentNo === r.apartmentNo &&
+                            u.published !== false,
+                        )
+                      ? "Approve"
+                      : "Offline"}
+                </button>
+              </div>
             </article>
           ))}
         </section>
       )}
     </>
+  );
+}
+
+function TenantDirectory({ leases, receipts, current, busy, endLease }: {
+  busy: boolean;
+  endLease: (record: Agreement) => void;
+  leases: Agreement[];
+  receipts: Receipt[];
+  current?: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("All");
+  const invoices = new Set(receipts.map(r => r.invoiceId));
+  const isPaid = (r: Agreement) => invoices.has(r._id + "-" + current);
+  const paidCount = leases.filter(isPaid).length;
+  const counts = {
+    All: leases.length,
+    Paid: paidCount,
+    "No payment recorded": leases.length - paidCount,
+  };
+  const matches = leases.filter(r =>
+    (filter === "All" || isPaid(r) === (filter === "Paid")) &&
+    [r.name, r.email, r.apartmentNo].join(" ").toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+  return (
+    <section className="@container overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-4 bg-brand-navy px-5 py-6 text-white sm:px-7">
+        <div>
+          <h2 className="flex items-center gap-3 text-2xl font-bold tracking-tight">
+            Active tenants
+            <span className="rounded-full bg-white/15 px-3 py-1 text-sm">{leases.length}</span>
+          </h2>
+          <Link to="?view=requests" className="mt-2 inline-flex items-center gap-2 text-sm text-white/85 hover:underline">
+            Agreement requests <FiArrowRight aria-hidden />
+          </Link>
+        </div>
+        {current && leases.length > 0 && (
+          <div className="w-full @md:w-60">
+            <div className="mb-2 flex justify-between gap-2 text-sm">
+              <span>{month(current)}</span>
+              <strong>{paidCount} of {leases.length} paid</strong>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/20">
+              <div className="h-full rounded-full bg-emerald-300" style={{ width: (100 * paidCount / leases.length) + "%" }} />
+            </div>
+          </div>
+        )}
+      </header>
+      {!leases.length ? (
+        <div className="px-5 py-12 text-center">
+          <FiUsers aria-hidden className="mx-auto mb-4 size-12 rounded-2xl bg-brand-peach p-3 text-brand-rust" />
+          <h3 className={heading}>No active tenants yet</h3>
+          <p className="mt-2 text-sm text-brand-muted">Approved tenants will appear here.</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
+            {current && (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Payment status">
+                {Object.entries(counts).map(([label, count]) => (
+                  <button key={label} aria-pressed={filter === label}
+                    onClick={() => setFilter(label)}
+                    className="rounded-full px-3 py-2 text-sm font-medium text-brand-muted hover:bg-brand-ivory aria-pressed:bg-brand-peach aria-pressed:text-brand-rust">
+                    {label === "No payment recorded" ? "Unrecorded" : label} <span className="ml-1 text-xs">{count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="flex w-full items-center gap-2 rounded-xl border border-brand-line px-3 py-2.5 focus-within:ring-2 focus-within:ring-brand-navy @2xl:w-64">
+              <FiSearch aria-hidden className="shrink-0 text-brand-muted" />
+              <input type="search" aria-label="Search people or apartments" placeholder="Name, email or apartment"
+                value={search} onChange={e => setSearch(e.target.value)} className="min-w-0 flex-1 text-sm outline-none" />
+            </label>
+          </div>
+          <div className="hidden grid-cols-[2fr_1.2fr_1fr_1.4fr_2.5rem] gap-4 bg-brand-ivory px-6 py-3 text-xs font-semibold tracking-wide text-brand-muted @3xl:grid">
+            <span>Tenant</span><span>Apartment</span><span>Monthly rent</span><span>Payment</span><span>Email</span>
+          </div>
+          {matches.map(r => {
+            const paid = isPaid(r);
+            const name = r.name?.trim() || r.email.split("@")[0];
+            const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+            const mail = "mailto:" + encodeURIComponent(r.email).replace("%40", "@");
+            return (
+              <article key={r._id} className="grid grid-cols-[1fr_auto] items-center gap-4 border-t border-brand-line p-4 wrap-anywhere hover:bg-brand-ivory/50 sm:px-6 @3xl:grid-cols-[2fr_1.2fr_1fr_1.4fr_2.5rem]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-peach text-sm font-bold text-brand-rust">{initials}</span>
+                  <div className="min-w-0">
+                    <h3 className="font-bold">{name}</h3>
+                    <a className={muted + " hover:underline"} href={mail}>{r.email}</a>
+                  </div>
+                </div>
+                <div className="text-sm">
+                  <strong><span className="@3xl:hidden">Unit </span>{r.apartmentNo}</strong>
+                  {r.processedAt && <p className="mt-1 text-xs text-brand-muted">Since {date(r.processedAt)}</p>}
+                </div>
+                <strong className="text-sm tabular-nums">{price.format(r.rent)}<span className="@3xl:hidden">/mo</span></strong>
+                <span className={"col-span-2 inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium @3xl:col-span-1 " +
+                  (paid ? "bg-emerald-50 text-emerald-800" : "bg-brand-peach text-brand-rust")}>
+                  <span className="size-1.5 shrink-0 rounded-full bg-current" />
+                  {!current ? "Unavailable" : paid ? "Paid" : "No payment recorded"}
+                </span>
+                <a href={mail} aria-label={"Email " + name}
+                  className="col-start-2 row-start-1 grid size-10 place-items-center justify-self-end rounded-full border border-brand-line hover:bg-brand-navy hover:text-white @3xl:col-auto @3xl:row-auto">
+                  <FiMail aria-hidden />
+                </a>
+                <button disabled={busy} onClick={() => endLease(r)} className="col-span-full justify-self-end text-xs font-medium text-brand-rust hover:underline disabled:opacity-50">End lease</button>
+              </article>
+            );
+          })}
+          {!matches.length && (
+            <div className="border-t border-brand-line p-8 text-center text-sm">
+              No tenants match your filters.
+              <button className="ml-2 font-semibold text-brand-rust hover:underline" onClick={() => { setSearch(""); setFilter("All"); }}>Clear filters</button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }

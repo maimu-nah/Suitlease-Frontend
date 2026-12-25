@@ -147,8 +147,7 @@ export function OwnerReviews() {
     }
   }
   return (
-    <section className="mx-auto max-w-4xl p-5 text-brand-navy">
-      <h1 className="text-3xl font-bold">Owner approvals</h1>
+    <section className="text-brand-navy">
       <p className="my-4 text-brand-muted">
         Confirm identity and authorization before approving. Approval does not
         assign apartments.

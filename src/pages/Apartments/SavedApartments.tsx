@@ -27,7 +27,7 @@ function EmptyList() {
   );
 }
 
-export default function SavedApartments() {
+export default function SavedApartments({embedded=false}:{embedded?:boolean}) {
   const ids = useSavedIds();
   const [params, setParams] = useSearchParams();
   const sort = params.get("sort") === "high" ? "high" : "low";
@@ -85,13 +85,14 @@ export default function SavedApartments() {
 
   return (
     <main className="min-h-[72dvh] bg-brand-ivory text-brand-navy">
-      <div className="mx-auto max-w-[1480px] px-[5%] pt-9 pb-14 sm:pt-12">
+      <div className={embedded ? "" : "mx-auto max-w-[1480px] px-[5%] pt-9 pb-14 sm:pt-12"}>
         <header className="mb-8">
+          {!embedded && <>
           <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.2em] text-brand-rust uppercase">
             <FiHeart fill="currentColor" aria-hidden="true" />
             My shortlist
           </p>
-          <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight sm:text-3xl">Saved apartments<span className="text-brand-rust">.</span></h1>
+          <h1 className="mt-2 font-heading text-2xl font-bold tracking-tight sm:text-3xl">Saved apartments<span className="text-brand-rust">.</span></h1></>}
           <p className="mt-1.5 text-sm text-brand-muted">Saved in this browser on this device.</p>
         </header>
         {removed && !ids.includes(removed.id) && (

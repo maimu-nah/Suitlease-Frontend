@@ -42,9 +42,9 @@ const ManageCoupon = () => {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
         <h2 className="text-2xl font-semibold">Manage Coupons</h2>
-        <button onClick={() => setModalOpen(true)} className="btn btn-primary btn-sm">Add Coupon</button>
+        <button onClick={() => setModalOpen(true)} className="rounded-full bg-brand-navy text-white text-sm px-5 py-3">Add Coupon</button>
       </div>
 
       {coupons.length === 0 ? (
@@ -105,11 +105,11 @@ const ManageCoupon = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="btn btn-sm btn-error"
+                  className="rounded-full border border-brand-line text-sm px-5 py-3"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-sm btn-success">
+                <button type="submit" className="rounded-full bg-brand-navy text-white text-sm px-5 py-3">
                   Submit
                 </button>
               </div>

@@ -42,7 +42,7 @@ export interface Agreement {
   blockName?: string;
   block?: string;
   rent:number;
-  status: 'pending' | 'checked';
+  status: 'pending' | 'checked' | 'ended';
   accepted?: boolean;
   processedAt?:string;
   acceptDate?: string;

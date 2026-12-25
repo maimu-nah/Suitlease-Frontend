@@ -39,6 +39,14 @@ test("a network failure keeps the saved ID and supports retry", async () => {
   expect(localStorage.getItem("suitlease:favorite:" + id)).toEqual("1");
 });
 
+test("a rented apartment stays saved with its details link", async () => {
+  get.mockResolvedValue({ data: { ...data, leased: true } });
+  show();
+  expect(await screen.findByText("Rented")).toBeVisible();
+  expect(screen.getByLabelText("View details for A-101")).toHaveAttribute("href", "/apartment/" + id);
+  expect(localStorage.getItem("suitlease:favorite:" + id)).toBe("1");
+});
+
 test("an unpublished listing can be removed explicitly", async () => {
   get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
   show();
