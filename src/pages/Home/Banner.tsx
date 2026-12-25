@@ -1,8 +1,8 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FiArrowRight, FiDollarSign, FiLayers, FiSearch } from "react-icons/fi";
 import hero from "../../assets/Homapage/hero.jpeg";
-import { blocks, floors } from "../Apartments/options";
+import { useApartmentOptions } from "../Apartments/options";
 
 const tab = "cursor-pointer border-b-2 border-transparent pt-2.5 pb-2 font-medium text-stone-600 aria-pressed:border-current aria-pressed:text-stone-950";
 const row = "mt-2 flex flex-col justify-between gap-2 min-[801px]:flex-row min-[801px]:items-center";
@@ -10,10 +10,11 @@ const field = "flex min-w-0 items-center gap-1.5 px-2.5 max-[801px]:min-h-11 [&>
 const action = "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#ffdfa7] bg-linear-to-b from-[#ffd58b] to-[#f1b458] px-3.5 font-semibold whitespace-nowrap shadow-md shadow-amber-900/15 hover:brightness-105";
 
 export default function Banner() {
+  const {blocks,floors} = useApartmentOptions();
   const location = useLocation();
   const managing = location.hash === "#for-owners";
   useEffect(() => {
-    if (location.hash === "#for-owners" || location.hash === "#how-it-works") {
+    if (["#for-owners", "#how-it-works", "#agreement-trust"].includes(location.hash)) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView({
         block: location.hash === "#how-it-works" ? "start" : "center",
       });
@@ -84,7 +85,7 @@ export default function Banner() {
           {managing && (
             <div className={row}>
               <p>Review lease requests, manage members, and share building updates.</p>
-              <Link className={action} to="/dashboard">Open Dashboard <FiArrowRight /></Link>
+              <Link className={action} to="/for-owners">Explore owner tools <FiArrowRight /></Link>
             </div>
           )}
         </div>

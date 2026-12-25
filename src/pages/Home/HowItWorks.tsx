@@ -51,7 +51,7 @@ export default function HowItWorks() {
             Simple by design
             <span aria-hidden="true" className="h-px w-8 bg-brand-rust/50" />
           </p>
-          <h2 id="how-it-works-title" className="mt-3 font-heading text-4xl font-bold tracking-tight lg:text-5xl">
+          <h2 id="how-it-works-title" className="mt-3 font-heading text-xl font-bold tracking-tight sm:text-2xl lg:text-[1.75rem]">
             How it works<em className="font-serif font-normal text-brand-rust">.</em>
           </h2>
           <p className="mt-3 text-brand-muted">
@@ -88,7 +88,7 @@ export default function HowItWorks() {
                   <p className="mt-5 font-heading text-xs font-bold tracking-[0.24em] text-brand-rust/80 uppercase text-center">
                     Step {String(index + 1).padStart(2, "0")}
                   </p>
-                  <h3 className="mt-1 font-heading text-xl font-bold tracking-tight text-brand-navy text-center">{title}</h3>
+                  <h3 className="mt-1 font-heading text-lg font-bold tracking-tight text-brand-navy text-center">{title}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-brand-muted text-center">{description}</p>
                   <Link to={to}
                     className="mt-5 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-brand-navy hover:text-brand-rust group/link">

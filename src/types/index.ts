@@ -1,4 +1,4 @@
-export type UserRole= 'user' |'member'| 'admin';
+﻿export type UserRole= 'user' |'member'| 'admin';
 
 export interface User{
     _id:string;
@@ -10,6 +10,16 @@ export interface User{
 }
 
 export interface Apartment{
+    amenities?: string[];
+    address?: string;
+    buildingName?: string;
+    bedrooms?: number;
+    bathrooms?: number;
+    area?: number;
+    name?: string;
+    lease?: string;
+    photos?: string[];
+    viewingsEnabled?: boolean;
     sampleSet?:string;
     _id:string;
     apartmentNo:string;

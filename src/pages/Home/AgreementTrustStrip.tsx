@@ -44,7 +44,7 @@ export default function AgreementTrustStrip() {
             Trust built into every step
             <span aria-hidden="true" className="h-px w-8 bg-brand-rust/50" />
           </p>
-          <h2 id="agreement-trust-title" className="mt-3 font-heading text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+          <h2 id="agreement-trust-title" className="mt-3 font-heading text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">
             Agreements &amp; payments, handled together<em className="font-serif font-normal text-brand-rust">.</em>
           </h2>
           <p className="mt-2.5 text-sm text-brand-muted sm:text-base">

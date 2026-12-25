@@ -32,8 +32,8 @@ const sides = [
     intro: "Everything you need to review applicants and keep rent on track.",
     Icon: FiBriefcase,
     tone: "navy",
-    to: "/dashboard",
-    action: "Open dashboard",
+    to: "/for-owners",
+    action: "Explore owner tools",
     features: [
       {
         title: "Tenant screening",
@@ -69,7 +69,7 @@ export default function BuiltForBothSides() {
             One platform, two perspectives
             <span aria-hidden="true" className="h-px w-8 bg-brand-rust/50" />
           </p>
-          <h2 id="built-for-both-title" className="mt-3 font-heading text-4xl font-bold tracking-tight lg:text-5xl">
+          <h2 id="built-for-both-title" className="mt-3 font-heading text-xl font-bold tracking-tight sm:text-2xl lg:text-[1.75rem]">
             Built for both sides<em className="font-serif font-normal text-brand-rust">.</em>
           </h2>
           <p className="mt-3 text-brand-muted">
@@ -103,7 +103,7 @@ export default function BuiltForBothSides() {
                     </div>
                     <p className="font-heading text-xs font-bold tracking-[0.24em] text-brand-rust/80 uppercase">{eyebrow}</p>
                   </div>
-                  <h3 className="mt-5 font-heading text-2xl font-bold tracking-tight text-brand-navy sm:text-3xl">{title}</h3>
+                  <h3 className="mt-5 font-heading text-lg font-bold tracking-tight text-brand-navy sm:text-xl">{title}</h3>
                   <p className="mt-2 max-w-md text-sm leading-relaxed text-brand-muted">{intro}</p>
                 </div>
 

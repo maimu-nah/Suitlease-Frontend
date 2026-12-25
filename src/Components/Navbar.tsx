@@ -1,14 +1,15 @@
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useLocation } from "react-router";
-import { FiArrowUpRight, FiCreditCard, FiFileText, FiLogOut, FiMenu, FiX } from "react-icons/fi";
+import { FiGrid, FiArrowUpRight, FiCalendar, FiCreditCard, FiFileText, FiHeart, FiLogOut, FiMenu, FiX } from "react-icons/fi";
+import { useSavedIds } from "../hooks/useFavorite";
 import useAuth from "../hooks/useAuth";
 import BrandLogo from "./BrandLogo";
 
 const links = [
   ["Apartments", "/apartments"],
   ["How It Works", "/#how-it-works"],
-  ["For Owners", "/#for-owners"],
+  ["For Owners", "/for-owners"],
   ["About", "/about"],
 ];
 
@@ -19,6 +20,7 @@ const item = "flex w-full items-center gap-3 rounded-xl px-3 py-3 hover:bg-brand
 export default function Navbar() {
   const { user, logOut, loading } = useAuth();
   const { pathname, hash } = useLocation();
+  const count = useSavedIds().length;
   const [open, setOpen] = useState<"mobile" | "profile" | null>(null);
   const profile = useRef<HTMLButtonElement>(null);
   const mobile = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,13 @@ export default function Navbar() {
           <BrandLogo />
         </Link>
         <div className="hidden items-center gap-7 lg:flex lg:text-[15px] xl:gap-10 xl:text-base">{navigation}</div>
-        <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:gap-4 lg:gap-5">
+        <div className="flex shrink-0 items-center gap-1.5 justify-self-end sm:gap-3 xl:gap-5">
+          <Link to="/saved-apartments" onClick={close} aria-label={`Saved apartments (${count})`}
+            aria-current={pathname === "/saved-apartments" ? "page" : undefined}
+            className="relative hidden size-10 place-items-center rounded-full hover:bg-brand-peach aria-current:bg-brand-peach aria-current:text-brand-rust sm:grid">
+            <FiHeart size={20} />
+            {count > 0 && <span className="absolute -right-1 -top-0.5 min-w-4 rounded-full bg-brand-rust px-1 text-center text-[10px] leading-4 text-white">{count}</span>}
+          </Link>
           {!loading && !user && (
             <Link to="/login" onClick={close} className="hidden px-1 py-2 text-[15px] transition-colors hover:text-brand-rust min-[375px]:block">Log In</Link>
           )}
@@ -91,6 +99,8 @@ export default function Navbar() {
               </button>
               <div hidden={open !== "profile"} id="profile-links" className={menu}>
                 <p className="truncate border-b border-brand-line px-3 py-2 font-semibold">{user.displayName || user.email}</p>
+                <Link className={item} to="/dashboard" onClick={close}><FiGrid /> Dashboard</Link>
+                <Link className={item} to="/visits" onClick={close}><FiCalendar /> My visits</Link>
                 <Link className={item} to="/agreements" onClick={close}><FiFileText /> Agreements</Link>
                 <Link className={item} to="/payments" onClick={close}><FiCreditCard /> Payments</Link>
                 <button type="button" className={item + " cursor-pointer text-brand-rust"} onClick={() => {
@@ -117,6 +127,9 @@ export default function Navbar() {
             <div hidden={open !== "mobile"} id="mobile-links" className={menu}>
               <div className="flex flex-col">
                 {navigation}
+                <Link className={item + " sm:hidden"} to="/saved-apartments" onClick={close}>
+                  <FiHeart /> Saved apartments ({count})
+                </Link>
                 {!loading && !user && <Link className="rounded-xl border-t border-brand-line px-3 py-3 text-brand-rust min-[375px]:hidden" to="/login" onClick={close}>Log In</Link>}
               </div>
             </div>

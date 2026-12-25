@@ -1,11 +1,14 @@
-import {
+﻿import {
   createBrowserRouter,
+  Navigate,
+  useLocation,
   Link,
 } from "react-router";
 
 import MainLayout from "../pages/Layout/MainLayout";
 import Home from "../pages/Home/Home";
 import Apartments from "../pages/Apartments/Apartments";
+import Visits from "../pages/Apartments/Visits";
 import Login from "../pages/Authentication/Login";
 import Register from "../pages/Authentication/Register";
 import PrivateRoute from "./Privateroute";
@@ -19,7 +22,6 @@ import UserAnnouncements from "../pages/DashBoard/Announcement";
 
 // Member Dashboard Pages
 import MemberProfile from "../pages/DashBoard/MemberProfile";
-import MakePayment from "../pages/DashBoard/MakePayment";
 import PaymentHistory from "../pages/DashBoard/PaymentHistory";
 
 // Admin Dashboard Pages
@@ -32,6 +34,11 @@ import About from "../pages/About";
 import AccountPage from "../pages/DashBoard/AccountPage";
 import AddReview from "../pages/AddReview";
 
+function ApartmentRedirect() {
+  const { search } = useLocation();
+  return <Navigate replace to={{ pathname: "/apartments", search }} />;
+}
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -42,6 +49,14 @@ const router = createBrowserRouter([
         element: <MainLayout></MainLayout>,
       },
       {
+        path: "saved-apartments",
+        lazy: async () => ({ Component: (await import("../pages/Apartments/SavedApartments")).default }),
+      },
+      {
+        path: "visits",
+        element: <PrivateRoute><Visits /></PrivateRoute>,
+      },
+      {
         path: "agreements",
         element: <PrivateRoute><AccountPage section="agreements" /></PrivateRoute>,
       },
@@ -50,12 +65,24 @@ const router = createBrowserRouter([
         element: <PrivateRoute><AccountPage section="payments" /></PrivateRoute>,
       },
       {
+        path: "apartment/:id",
+        lazy: async () => ({ Component: (await import("../pages/Apartments/ApartmentDetails")).default }),
+      },
+      {
+        path: "apartment",
+        element: <ApartmentRedirect />,
+      },
+      {
         path: "apartments",
         element: <Apartments />,
       },
       {
         path: 'about',
         element: <About></About>
+      },
+      {
+        path: 'for-owners',
+        lazy: async () => ({ Component: (await import("../pages/ForOwners")).default }),
       },
       {
         path: 'addReview',
@@ -68,7 +95,7 @@ const router = createBrowserRouter([
     path:"*",
     element: (
       <main className="grid min-h-screen place-content-center gap-5 text-center">
-        <h1 className="text-3xl font-semibold">404 · Page not found</h1>
+        <h1 className="text-2xl font-semibold sm:text-3xl">404 Â· Page not found</h1>
         <Link className="underline" to="/">Back to home</Link>
       </main>
     ),
@@ -87,6 +114,10 @@ const router = createBrowserRouter([
     element: <PrivateRoute><DashboardRedirect /></PrivateRoute>,
   },
 
+  { path: "dashboard/owner", lazy: async () => {
+    const { default: OwnerAccess } = await import("../pages/DashBoard/OwnerAccess");
+    return { Component: () => <PrivateRoute><OwnerAccess /></PrivateRoute> };
+  } },
   // User Dashboard
   {
     path: "dashboard/user",
@@ -122,7 +153,7 @@ const router = createBrowserRouter([
       },
       {
         path: "payment",
-        element: <MakePayment />,
+        lazy: async () => ({ Component: (await import("../pages/DashBoard/MakePayment")).default }),
       },
       {
         path: "history",
@@ -149,7 +180,12 @@ const router = createBrowserRouter([
         element: <AdminProfile />,
       },
       {
-        path: "members",
+        path: "properties", lazy: async () => {
+          const { default: PropertyManager } = await import("../pages/DashBoard/PropertyManager");
+          return { Component: () => <div className="p-6"><PropertyManager admin /></div> };
+        } },
+      { path: "owners", lazy: async () => ({ Component: (await import("../pages/DashBoard/OwnerAccess")).OwnerReviews }) },
+      { path: "members",
         element: <ManageMembers />,
       },
       {

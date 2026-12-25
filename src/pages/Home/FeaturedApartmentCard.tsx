@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { FiArrowRight, FiHeart, FiHome, FiX } from "react-icons/fi";
+﻿import useFavorite from "../../hooks/useFavorite";
+import { Link } from "react-router";
+import { FiArrowRight, FiHeart, FiHome } from "react-icons/fi";
 import { motion } from "framer-motion";
-import useAgreementApplication from "../../hooks/useAgreementApplication";
 import { FeaturedApartment } from "./featuredApartments";
 
 const price = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 0 });
@@ -19,24 +18,7 @@ interface Props {
 }
 
 export default function FeaturedApartmentCard({ unit, distance, index, total, reducedMotion, onFocusSlide }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const apply = useAgreementApplication();
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  useEffect(() => { if (detailsOpen) dialog.current?.showModal(); }, [detailsOpen]);
-  const key = "suitlease:favorite:" + unit._id;
-  const [saved, setSaved] = useState(() => {
-    try { return localStorage.getItem(key) === "1"; } catch { return false; }
-  });
-  function toggleSaved() {
-    try {
-      if (saved) localStorage.removeItem(key);
-      else localStorage.setItem(key, "1");
-    } catch {
-      // Keep favorites usable for this view if browser storage is disabled.
-    }
-    setSaved(!saved);
-  }
-
+  const { saved, toggleSaved } = useFavorite(unit._id);
   const title = unit.name ? unit.name + " — Apt " + unit.apartmentNo : "Apartment " + unit.apartmentNo;
   const facts = [
     unit.bedrooms != null && (unit.bedrooms === 0 ? "Studio" : unit.bedrooms + " Bed"),
@@ -44,12 +26,6 @@ export default function FeaturedApartmentCard({ unit, distance, index, total, re
     unit.area && unit.area.toLocaleString("en-US") + " sq ft",
   ].filter(Boolean).join(" · ");
   const block = unit.block ?? unit.blockName;
-  const floor = unit.floor ?? unit.floorNo;
-  const location = [
-    block != null && `Block ${block}`,
-    floor != null && `Floor ${floor}`,
-  ].filter(Boolean).join(" · ");
-
   const depth = Math.min(Math.abs(distance), 2);
   const direction = Math.sign(distance);
   const isActive = depth === 0;
@@ -62,17 +38,6 @@ export default function FeaturedApartmentCard({ unit, distance, index, total, re
         y: depth === 0 ? 0 : depth === 1 ? 14 : 20,
         rotateY: -direction * (depth === 1 ? 9 : 15),
       };
-
-  const overview = (
-    <>
-      <div className="flex flex-wrap items-baseline justify-between gap-1 text-sm text-brand-muted">
-        <p><strong className="font-heading text-2xl tracking-tight text-brand-navy">{price.format(unit.rent)}</strong> /mo</p>
-        {location && <span>{location}</span>}
-      </div>
-      <h3 className="mt-2 font-heading text-lg leading-tight font-bold tracking-tight">{title}</h3>
-      {facts && <p className="mt-1.5 text-sm text-brand-muted">{facts}</p>}
-    </>
-  );
 
   return (
     <motion.article
@@ -124,35 +89,16 @@ export default function FeaturedApartmentCard({ unit, distance, index, total, re
             <span className="text-[11px] font-semibold tracking-[0.14em] text-brand-muted uppercase">Block {block}</span>
           )}
         </div>
-        <h3 className="mt-3 font-heading text-xl leading-snug font-bold tracking-tight text-brand-navy">{title}</h3>
+        <h3 className="mt-3 font-heading text-lg leading-snug font-bold tracking-tight text-brand-navy">{title}</h3>
         {facts && <p className="mt-1.5 text-sm text-brand-muted">{facts}</p>}
       </div>
 
       <div className="mx-6 flex flex-wrap items-center justify-between gap-2 border-t border-brand-line py-4 text-sm">
         <span className="text-brand-muted">{unit.lease || "Flexible lease"}</span>
-        <button type="button" className={arrowLink + " cursor-pointer group/link"} onClick={() => setDetailsOpen(true)}>
+        <Link to={`/apartment/${unit._id}`} className={arrowLink + " group/link"}>
           View details <FiArrowRight className="motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/link:translate-x-1" />
-        </button>
+        </Link>
       </div>
-
-      {detailsOpen && createPortal(
-        <dialog ref={dialog} aria-label={title} onClose={() => setDetailsOpen(false)}
-          className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,32rem)] overflow-auto rounded-3xl bg-white text-brand-navy shadow-2xl backdrop:bg-brand-ink/60">
-          <button type="button" aria-label="Close details" onClick={() => dialog.current?.close()}
-            className="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-full bg-white text-xl shadow-sm"><FiX /></button>
-          <img src={unit.apartmentImage} loading="lazy" alt="" className="max-h-[32dvh] w-full object-cover" />
-          <div className="p-6">
-            {overview}
-            <p className="mt-4">{unit.description}</p>
-            <p className="mt-2 text-sm text-brand-muted">{unit.lease}{unit.sampleSet && " · Sample listing"}</p>
-            <button type="button" className="mt-6 w-full cursor-pointer rounded-xl bg-brand-navy px-4 py-3 font-medium text-white hover:bg-brand-ink"
-              onClick={() => { dialog.current?.close(); void apply(unit); }}>
-              Apply for Agreement
-            </button>
-          </div>
-        </dialog>,
-        document.body
-      )}
     </motion.article>
   );
 }

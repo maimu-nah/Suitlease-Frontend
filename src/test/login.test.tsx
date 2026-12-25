@@ -68,3 +68,14 @@ test("profile setup failure signs out and restores the login button", async () =
   expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
   expect(screen.queryByText("Dashboard reached")).toBeNull();
 });
+
+test("shows and hides the password without submitting or changing it", () => {
+  const input = screen.getByLabelText("Password");
+  fireEvent.change(input, { target: { value: "simulated" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(input).toHaveAttribute("type", "text");
+  fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(input).toHaveAttribute("type", "password");
+  expect(input).toHaveValue("simulated");
+  expect(mocks.signIn).not.toHaveBeenCalled();
+});

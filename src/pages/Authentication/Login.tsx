@@ -1,131 +1,67 @@
-import { requireVerifiedEmail } from "../../emailPolicy";
 import { auth } from "../../Firebase/firebase.config";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { FaGoogle } from "react-icons/fa";
-import toast from "react-hot-toast";
-import Navbar from "../../Components/Navbar";
-import Footer from "../../Components/Footer";
-import { api } from "../../api";
-import useAuth from "../../hooks/useAuth";
-import { sendEmailVerification } from "firebase/auth";
-import { isAxiosError } from "axios";
-
-function profileError(error: unknown) {
-  if (!isAxiosError(error)) return "Could not authenticate the profile request. Sign in again.";
-  const status = error.response?.status;
-  if (!status) return "Could not reach the account server. Check your connection and retry.";
-  if (status === 401) return "The server could not verify your sign-in (401). Sign in again.";
-  if (status === 403) return "Account access denied (403). Check your sign-in account.";
-  if (status === 409) return "An account record conflicts with your profile (409). Contact support.";
-  return `Could not save your profile (HTTP ${status}). Please try again later.`;
-}
+import { Link, useLocation } from "react-router";
+import { FcGoogle } from "react-icons/fc";
+import { FiArrowRight, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
+import useSignIn from "./useSignIn";
+import AuthLayout from "./AuthLayout";
+import { field, action } from "./authStyles";
 
 const Login = () => {
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const { signIn, signInWithGoogle, logOut } = useAuth();
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-
-  async function login(google = false) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const { user } = await (google ? signInWithGoogle() : signIn(email, password));
-      if (requireVerifiedEmail && !user.emailVerified) {
-        try {
-          await sendEmailVerification(user);
-          toast("Verify your email before signing in. A new link was sent.");
-        } catch (error) {
-          const limited = error instanceof Error && "code" in error && error.code === "auth/too-many-requests";
-          toast.error(limited
-            ? "Too many verification requests. Use the last link or try again later."
-            : "Email unverified. Check your inbox. We couldn't send a new link.");
-        } finally {
-          await logOut();
-        }
-        return;
-      }
-      try {
-        await api.post("/users", {
-          name: user.displayName?.trim().slice(0, 200) || user.email?.split("@")[0],
-          photoURL: user.photoURL && user.photoURL.length <= 2048 && /^https?:\/\//i.test(user.photoURL)
-            ? user.photoURL : undefined,
-        });
-      } catch (error) {
-        await logOut();
-        toast.error(profileError(error));
-        return;
-      }
-      toast.success("Signed in successfully");
-      navigate("/dashboard", { replace: true });
-    } catch {
-      toast.error("Sign-in failed. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { state } = useLocation();
+  const { login, busy, pending } = useSignIn(state?.tenantSignup ? "/apartments" : state?.ownerRequest ? "/for-owners#list-property" : "/dashboard", state?.apartmentReturn, state?.ownerSignup === true || state?.ownerRequest === true);
 
   return (
-    <div>
-      <Navbar />
-      <div className="py-10 flex items-center justify-center bg-[#f9fafb] px-4">
-        <div className="w-full max-w-md bg-white shadow-xl rounded-xl p-8 space-y-6">
-          <h2 className="text-2xl font-bold text-center text-gray-800">Login</h2>
-
-          {!auth && <p role="status">Sign-in and registration are unavailable until Firebase is configured.</p>}
-          <form onSubmit={event => { event.preventDefault(); void login(); }} className="space-y-4">
-            <div>
-              <label className="block mb-1 font-medium text-gray-700">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input input-bordered w-full"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div>
-              <label className="block mb-1 font-medium text-gray-700">Password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input input-bordered w-full"
-                placeholder="••••••••"
-              />
-            </div>
-
-            <button disabled={!auth || busy} type="submit" className="btn btn-outline w-full">
-              Login
-            </button>
-          </form>
-
-
-          <div className="divider">OR</div>
-
-          <button
-            disabled={!auth || busy} onClick={() => login(true)}
-            className="btn w-full flex items-center gap-2 border border-gray-300"
-          >
-            <FaGoogle className="text-lg" />
-            Continue with Google
-          </button>
-
-          <p className="text-sm text-center text-gray-600">
-            Don’t have an account?{" "}
-            <Link to="/register" className="font-semibold hover:underline">
-              Register here
-            </Link>
-          </p>
+    <AuthLayout title="Welcome back" subtitle="Sign in to your SuiteLease account.">
+      <form onSubmit={event => { event.preventDefault(); void login({ email, password }); }} className="space-y-[min(var(--gap),1.25rem)]">
+        <div>
+          <label htmlFor="email" className="mb-2 block text-sm font-semibold">Email address</label>
+          <div className={field}>
+            <FiMail aria-hidden="true" />
+            <input id="email" name="email" type="email" autoComplete="username" required
+              value={email} onChange={event => setEmail(event.target.value)}
+              placeholder="you@example.com" className="min-w-0 flex-1 py-3 pr-4 text-brand-navy outline-none" />
+          </div>
         </div>
+        <div>
+          <label htmlFor="password" className="mb-2 block text-sm font-semibold">Password</label>
+          <div className={field}>
+            <FiLock aria-hidden="true" />
+            <input id="password" name="password" type={showPassword ? "text" : "password"}
+              autoComplete="current-password" required value={password}
+              onChange={event => setPassword(event.target.value)} placeholder="Enter your password"
+              className="min-w-0 flex-1 py-3 text-brand-navy outline-none" />
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword(value => !value)}
+              className="grid size-12 cursor-pointer place-items-center rounded-xl hover:text-brand-rust">
+              {showPassword ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+        <button disabled={!auth || busy} type="submit"
+          className={`${action} bg-brand-navy text-white enabled:hover:bg-brand-ink`}>
+          {pending === "email" ? "Signing in…" : "Login"} <FiArrowRight aria-hidden="true" />
+        </button>
+      </form>
+
+      <div className="my-[min(var(--gap),1.5rem)] flex items-center gap-4 text-sm text-brand-muted">
+        <span className="h-px flex-1 bg-brand-line" />or<span className="h-px flex-1 bg-brand-line" />
       </div>
-      <Footer />
-    </div>
+      <button type="button" disabled={!auth || busy} onClick={() => void login()}
+        className={`${action} border border-brand-line bg-white enabled:hover:border-brand-navy`}>
+        <FcGoogle aria-hidden="true" size={21} />
+        {pending === "google" ? "Connecting to Google…" : "Continue with Google"}
+      </button>
+      <p className="mt-[min(var(--gap),1.75rem)] text-center text-sm text-brand-muted">
+        New to SuiteLease?{" "}
+        <Link to="/register" state={{ ownerRole: state?.ownerRequest || state?.ownerSignup, ownerRequest: state?.ownerRequest, apartmentReturn: state?.apartmentReturn }} className="font-semibold text-brand-rust underline-offset-4 hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </AuthLayout>
   );
 };
 

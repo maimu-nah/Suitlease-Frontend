@@ -17,3 +17,11 @@ test("drops the previous role immediately and denies access on a failed lookup",
   expect(result.current).toEqual({ role: null, loading: true });
   await waitFor(() => expect(result.current).toEqual({ role: null, loading: false }));
 });
+
+test("owner approval coexists with an active tenant membership", async () => {
+  get.mockResolvedValueOnce({ data: { role: "member", ownerStatus: "approved" } });
+  const { result } = renderHook(useUserInfo);
+  await waitFor(() => expect(result.current).toEqual({
+    role: "member", ownerStatus: "approved", loading: false,
+  }));
+});

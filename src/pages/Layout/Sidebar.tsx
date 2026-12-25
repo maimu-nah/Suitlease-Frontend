@@ -13,11 +13,12 @@ const Sidebar = ({role}: SidebarProps) => {
     }`;
 
   return (
-    <div className="w-full md:w-64 p-4 lg:h-[750px] sm:h-[915px] bg-gray-300 border-r ">
+    <div className="w-full md:w-64 p-4 md:min-h-dvh bg-gray-300 border-r ">
 
 
       <h2 className="text-xl font-bold mb-4 text-center">Dashboard</h2>
       <nav className="flex flex-col gap-2">
+        {role !== "admin" && <NavLink to="/dashboard/owner" className={linkClass}><FiUser /> Owner access</NavLink>}
         {/* USER ROLE */}
         {role === "user" && (
           <>
@@ -60,6 +61,8 @@ const Sidebar = ({role}: SidebarProps) => {
             <NavLink to="/dashboard/admin/profile" className={linkClass}>
               <FiUser /> My Profile
             </NavLink>
+            <NavLink to="/dashboard/admin/properties" className={linkClass}><IoHomeOutline /> Listing reviews</NavLink>
+            <NavLink to="/dashboard/admin/owners" className={linkClass}><FiUsers /> Owner approvals</NavLink>
             <NavLink to="/dashboard/admin/members" className={linkClass}>
               <FiUsers /> Manage Members
             </NavLink>

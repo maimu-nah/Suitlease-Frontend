@@ -16,7 +16,7 @@ const About = () => {
 
         {/* Right: Content */}
         <div>
-          <h2 className="text-4xl font-bold text-gray-900 mb-6">About Suitlease</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-6 sm:text-3xl">About Suitlease</h2>
           <p className="text-gray-700 leading-relaxed mb-6">
             At <span className="font-semibold">Suitlease</span>, we’re redefining the apartment rental experience.
             Our platform makes it effortless for tenants to find, apply for, and manage apartments, 

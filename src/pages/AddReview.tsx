@@ -52,7 +52,7 @@ const AddReview = () => {
   return (
     <section className="bg-gray-50 py-12 ">
       <div className="max-w-4xl mx-auto px-6">
-        <h2 className="text-3xl font-bold text-center mb-6">Share Your Experience</h2>
+        <h2 className="text-2xl font-bold text-center mb-6">Share Your Experience</h2>
         
         {/* Add Review Form */}
         <form

@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+﻿import { useNavigate } from "react-router";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
 import { api } from "../api";
@@ -9,7 +9,11 @@ export default function useAgreementApplication() {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  return async (apartment: Apartment) => {
+  return async (apartment: Apartment, options?: {
+    onError: (message: string) => void;
+    onSuccess: () => void;
+  }) => {
+    const onError = options?.onError ?? toast.error;
     if (!user) {
       toast.error("Please login first to apply.");
       navigate("/login");
@@ -19,15 +23,18 @@ export default function useAgreementApplication() {
     try {
       const response = await api.post("/agreements", { apartmentNo: apartment.apartmentNo });
       if (response.data.insertedId) {
+        options?.onSuccess();
         Swal.fire({
           icon: "success",
           title: "Application sent!",
           text: "Your agreement application is now pending.",
         });
+        return;
       }
+      onError("Could not confirm the application. Check your agreements.");
     } catch (error) {
       const err=error as {response?: {data?:{message?:string}}};
-      toast.error(err.response?.data?.message || "Failed to apply for agreement.");
+      onError(err.response?.data?.message || "Failed to apply for agreement.");
     }
   };
 }
