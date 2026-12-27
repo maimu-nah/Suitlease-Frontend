@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, type ReactNode } from "react";
+import DepositDisputes from "./DepositDisputes";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Link,
   Outlet,
@@ -504,7 +505,7 @@ export function Directory({
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
   const [message, setMessage] = useState("");
-  if (payments) return <PaymentDirectory />;
+  if (payments) return <><DepositDisputes /><PaymentDirectory /></>;
   const page = Math.max(1, Number(params.get("page")) || 1);
   const query = new URLSearchParams();
   for (const key of ["role", "q", "page"]) {

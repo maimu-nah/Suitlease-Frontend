@@ -80,9 +80,38 @@ type Rental = {
     refundState?: string;
     deductions?: { reason: string; amount: number }[];
   };
-  events?: { date: string; actor?: string; action: string; text?: string }[];
+  events?: {
+    requestId?: string;
+    photo?: string;
+    assignee?: string;
+    state?: "Open" | "Scheduled" | "Resolved";
+    date: string;
+    actor?: string;
+    action: string;
+    text?: string;
+  }[];
   termHistory?: { decision: string; endsAt: string; decidedAt: string }[];
 };
+async function maintenancePhoto(file: File) {
+  if (file.size > 12_000_000) throw Error("Choose a photo under 12 MB.");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 420 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Photo processing unavailable.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.65, 0.45, 0.25]) {
+      const photo = canvas.toDataURL("image/jpeg", quality);
+      if (photo.length <= 23000) return photo;
+    }
+    throw Error("Choose a smaller photo.");
+  } finally {
+    bitmap.close();
+  }
+}
 type Send = (body: Record<string, unknown>) => Promise<void>;
 function printCopy(text: string) {
   const page = window.open("", "_blank");
@@ -737,25 +766,35 @@ export default function RentalFile({
               {!!file.deposit?.amount && (
                 <Deposit file={file} owner={owner} send={send} />
               )}
-              {(file.accepted || file.status === "ended") && (
+              {file.accepted && (
                 <form
                   className="space-y-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void send(
-                      Object.fromEntries(new FormData(e.currentTarget)),
-                    );
+                    const form = new FormData(e.currentTarget);
+                    const action = form.get("action");
+                    const body = { action, text: form.get("text") };
+                    const photo = form.get("attachment");
+                    if (action === "maintenance" && photo instanceof File && photo.size) {
+                      setBusy(true);
+                      setError("");
+                      void maintenancePhoto(photo)
+                        .then(value => send({ ...body, photo: value }))
+                        .catch(() => setError("Could not attach the photo. Try a smaller JPG, PNG or WebP."))
+                        .finally(() => setBusy(false));
+                    } else void send(body);
                   }}
                 >
                   <label>
                     Lease notes
                     <select className={input} name="action">
-                      <option value="message">Message</option>
                       {file.accepted && (
                         <>
-                          <option value="maintenance">
-                            Maintenance request
-                          </option>
+                          {!owner && (
+                            <option value="maintenance">
+                              Maintenance request
+                            </option>
+                          )}
                           <option value="move-in">Move-in inspection</option>
                         </>
                       )}
@@ -769,17 +808,146 @@ export default function RentalFile({
                     minLength={2}
                     maxLength={800}
                   />
+                  {!owner && <label className="block">Maintenance photo (optional)
+                    <input className={input} type="file" name="attachment" accept="image/jpeg,image/png,image/webp" />
+                  </label>}
                   <button className={primary}>
                     Share with {owner ? "tenant" : "owner"}
                   </button>
                 </form>
               )}
-              {file.events?.map((event, i) => (
-                <p key={i} className="border-t border-brand-line pt-2">
-                  {date(event.date)} &middot; {event.actor} {event.action}{" "}
-                  {event.text}
-                </p>
-              ))}
+              <h4 className="font-bold">Maintenance</h4>
+              {file.events
+                ?.filter((event) => event.action === "maintenance")
+                .map((request, index) => {
+                  const updates = request.requestId
+                    ? file.events?.filter(
+                        (event) => event.requestId === request.requestId,
+                      )
+                    : undefined;
+                  const latest = updates?.at(-1);
+                  return (
+                    <article
+                      key={request.requestId || index}
+                      className="rounded-xl border border-brand-line bg-white p-4"
+                    >
+                      <p className="font-semibold">
+                        {latest?.state || "Earlier request"}
+                      </p>
+                      <p>{request.text}</p>
+                      {request.photo?.startsWith("data:image/webp;base64,") && <img className="mt-3 max-h-48 rounded-lg object-contain" src={request.photo} alt="Photo attached to maintenance request" />}
+                      {updates?.slice(1).map((update, i) => (
+                        <p key={i} className="mt-2 text-brand-muted">
+                          {update.state} ? {update.text}{update.assignee && " ? Assigned to " + update.assignee}
+                        </p>
+                      ))}
+                      {owner &&
+                        file.accepted &&
+                        request.requestId &&
+                        latest?.state !== "Resolved" && (
+                          <form
+                            className="mt-3 space-y-2"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const fields = new FormData(event.currentTarget);
+                              void send({
+                                action: "repair-update",
+                                requestId: request.requestId,
+                                state: fields.get("state"),
+                                assignee: String(fields.get("assignee") || "").trim() || undefined,
+                                text: fields.get("text"),
+                              });
+                            }}
+                          >
+                            <label>
+                              Repair status
+                              <select name="state" className={input}>
+                                {latest?.state === "Open" && (
+                                  <option>Scheduled</option>
+                                )}
+                                <option>Resolved</option>
+                              </select>
+                            </label>
+                            <label>
+                              Assigned to (optional)
+                              <input name="assignee" className={input} maxLength={100} />
+                            </label>
+                            <label>
+                              Appointment details or resolution
+                              <textarea
+                                name="text"
+                                className={input}
+                                required
+                                minLength={2}
+                                maxLength={800}
+                              />
+                            </label>
+                            <button className={primary}>
+                              Save repair update
+                            </button>
+                          </form>
+                        )}
+                    </article>
+                  );
+                })}
+              {(file.accepted || file.status === "ended") && (
+                <section className="space-y-3">
+                  <h4 className="font-bold">Lease conversation</h4>
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {file.events
+                      ?.filter((event) => event.action === "message")
+                      .map((event, index) => (
+                        <article
+                          key={index}
+                          className="rounded-xl border border-brand-line bg-white p-3"
+                        >
+                          <p className="text-xs text-brand-muted">
+                            {event.actor} ? {date(event.date)}
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap">
+                            {event.text}
+                          </p>
+                        </article>
+                      ))}
+                  </div>
+                  <form
+                    className="space-y-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void send({
+                        action: "message",
+                        text: new FormData(event.currentTarget).get("message"),
+                      });
+                    }}
+                  >
+                    <label>
+                      Message
+                      <textarea
+                        name="message"
+                        className={input}
+                        required
+                        minLength={2}
+                        maxLength={800}
+                      />
+                    </label>
+                    <button className={primary}>Send message</button>
+                  </form>
+                </section>
+              )}
+              <h4 className="font-bold">Lease activity</h4>
+              {file.events
+                ?.filter(
+                  (event) =>
+                    event.action !== "maintenance" &&
+                    event.action !== "repair-update" &&
+                    event.action !== "message",
+                )
+                .map((event, i) => (
+                  <p key={i} className="border-t border-brand-line pt-2">
+                    {date(event.date)} &middot; {event.actor} {event.action}{" "}
+                    {event.text}
+                  </p>
+                ))}
             </fieldset>
           )}
           {error && (
