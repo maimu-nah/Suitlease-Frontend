@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api } from "../../api";
 import useUserInfo from "../../hooks/useUserInfo";
 import { viewingTime } from "./VisitActions";
+import { SkeletonBlock, SkeletonStatus } from "../../Components/Skeleton";
 
 type Entry = { _id: string; apartmentNo: string; unitId: string; demo: boolean; email: string };
 type Visit = Entry & { start: string };
@@ -71,7 +72,28 @@ export default function Visits({embedded=false,teamOnly=false}:{embedded?:boolea
           {error} <button className="font-semibold underline" onClick={() => { setConfirm(""); setRefresh(n => n + 1); }}>Refresh</button>
         </p>
       )}
-      {!data && !error && <p role="status" className="rounded-2xl bg-white p-6">Loading visits…</p>}
+      {!data && !error && (
+        <SkeletonStatus label="Loading visits…" className={"grid items-start gap-5 " + (embedded ? "@3xl:grid-cols-[1.15fr_1fr]" : "lg:grid-cols-[1.15fr_1fr]")}>
+          {[0, 1].map((i) => (
+            <div key={i} className="overflow-hidden rounded-[1.35rem] border border-brand-navy/10 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-3">
+                <SkeletonBlock className="size-5 rounded-md" />
+                <SkeletonBlock className="h-5 w-36" />
+                <SkeletonBlock className="ml-auto h-7 w-10 rounded-full" />
+              </div>
+              <div className="mt-5 space-y-3">
+                {[0, 1].map((j) => (
+                  <div key={j} className="rounded-2xl border border-brand-line p-5">
+                    <SkeletonBlock className="h-4 w-40 max-w-full" />
+                    <SkeletonBlock className="mt-3 h-3 w-56 max-w-full" />
+                    <SkeletonBlock className="mt-5 h-9 w-32 rounded-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </SkeletonStatus>
+      )}
       {data && (
         <div className="grid items-start gap-5 @3xl:grid-cols-[1.15fr_1fr]">
           <section className={panel}>

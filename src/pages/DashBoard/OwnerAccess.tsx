@@ -175,7 +175,32 @@ export function OwnerReviews() {
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-900">
         {error} <button className="font-semibold underline" onClick={() => { setError(""); reload(); }}>Refresh</button>
       </p>}
-      {!people && !error && <p role="status">Loading owner requests...</p>}
+      {!people && !error && (
+        <div role="status" aria-busy="true" className="space-y-4">
+          <span className="sr-only">Loading owner requests…</span>
+          <div className="grid grid-cols-3 gap-2 @lg:gap-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-2xl border border-brand-navy/10 bg-white p-4 shadow-sm">
+                <div className="size-10 animate-pulse rounded-xl bg-brand-navy/[.06]" />
+                <div className="mt-3 h-3 w-16 animate-pulse rounded bg-brand-navy/[.06]" />
+                <div className="mt-2 h-7 w-10 animate-pulse rounded bg-brand-navy/[.06]" />
+              </div>
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-3xl border border-brand-navy/10 bg-white shadow-sm">
+            <div className="border-b border-brand-line p-5"><div className="h-6 w-36 animate-pulse rounded bg-brand-navy/[.06]" /></div>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-4 border-b border-brand-line/70 px-5 py-4 last:border-b-0">
+                <div className="size-10 animate-pulse rounded-full bg-brand-navy/[.06]" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-3.5 w-40 max-w-full animate-pulse rounded bg-brand-navy/[.06]" />
+                  <div className="h-3 w-56 max-w-full animate-pulse rounded bg-brand-navy/[.06]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {people && <>
         <div className="grid grid-cols-3 gap-2 @lg:gap-4" role="group" aria-label="Filter by owner status">
           {groups.map(([status, label, Icon, tone]) => {

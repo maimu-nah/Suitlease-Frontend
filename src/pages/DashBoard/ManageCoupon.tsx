@@ -281,9 +281,19 @@ export default function ManageCoupon() {
             </button>
           </p>
         ) : !items ? (
-          <p role="status" className="mt-4 text-brand-muted">
-            Loading coupons...
-          </p>
+          <div role="status" aria-busy="true" className="mt-5 space-y-4">
+            <span className="sr-only">Loading coupons…</span>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-4 border-t border-brand-line pt-4 first:border-t-0 first:pt-0">
+                <div className="h-9 w-20 animate-pulse rounded-xl bg-brand-navy/[.06]" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-3.5 w-32 animate-pulse rounded bg-brand-navy/[.06]" />
+                  <div className="h-3 w-48 max-w-full animate-pulse rounded bg-brand-navy/[.06]" />
+                </div>
+                <div className="h-9 w-28 animate-pulse rounded-full bg-brand-navy/[.06]" />
+              </div>
+            ))}
+          </div>
         ) : !results.length ? (
           <div className="mt-5 rounded-2xl bg-brand-ivory p-6 text-center text-sm text-brand-muted">
             {term ? (

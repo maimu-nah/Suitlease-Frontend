@@ -239,7 +239,7 @@ export const api = {
         ],
         messages: [],
       },
-      "/property-review": { rented: units.filter(unit => unit.leased), owners: [], unassigned: [], pending: [] },
+      "/property-review": { all: units.map(unit => ({ ...unit, assigned: true })), rented: units.filter(unit => unit.leased), owners: [], unassigned: [], pending: [] },
       "/api/agreements/pending": records.slice(4),
       "/api/agreements": records[0],
       "/api/payments": receipts,

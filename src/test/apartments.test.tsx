@@ -112,9 +112,13 @@ test("shows application errors inline and requires a complete application and pr
   fill("Relationship", "Sibling");
   fill("Emergency phone", "0123456789");
   fireEvent.click(screen.getByText("Continue"));
-  const docs = screen.getAllByRole("combobox");
-  fireEvent.change(docs[0], { target: { value: "Sample ID" } });
-  fireEvent.change(docs[1], { target: { value: "Sample payslip" } });
+  for (const label of ["National ID or passport", "Proof of income"]) {
+    fireEvent.change(screen.getByLabelText(label), {
+      target: {
+        files: [new File(["demo"], "demo.pdf", { type: "application/pdf" })],
+      },
+    });
+  }
   fireEvent.click(screen.getByRole("checkbox"));
   const apply = screen.getByText("Submit application");
   fireEvent.click(apply);
@@ -128,7 +132,10 @@ test("shows application errors inline and requires a complete application and pr
       consent: true,
       months: 12,
       income: 3000,
-      documents: { identity: "Sample ID", income: "Sample payslip" },
+      documents: {
+        identity: "data:application/pdf;base64,ZGVtbw==",
+        income: "data:application/pdf;base64,ZGVtbw==",
+      },
     }),
   });
   await screen.findByText("Application pending");

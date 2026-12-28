@@ -26,6 +26,8 @@ import {
   FiDollarSign,
   FiSearch,
   FiCheckCircle,
+  FiAlertCircle,
+  FiRefreshCw,
 } from "react-icons/fi";
 import { AccessEditor, permissions, type Account } from "./AdminPermissions";
 import { FiShield, FiCalendar } from "react-icons/fi";
@@ -33,6 +35,13 @@ import { api } from "../../api";
 import useAuth from "../../hooks/useAuth";
 import Workspace, { panelStyle } from "./Workspace";
 import { price } from "../Apartments/listing";
+import {
+  SkeletonBlock,
+  SkeletonChart,
+  SkeletonStat,
+  SkeletonStatus,
+  SkeletonTable,
+} from "../../Components/Skeleton";
 
 const tabs = [
   ["", "Overview", FiGrid],
@@ -113,6 +122,8 @@ function AdminShell({
   );
   const allowed = visible.some(([id]) => id === path);
   const label = tabs.find(([id]) => id === path)?.[1] || "Overview";
+  const roleLabel = access.full ? "Full admin" : "Delegated admin";
+  const toolCount = visible.filter(([id]) => id && id !== "profile").length;
   return (
     <Workspace
       workspace="Admin"
@@ -122,6 +133,26 @@ function AdminShell({
       href={href}
       switchTo="/"
       switchLabel="View website"
+      sidebarFooter={
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-white/45">
+            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
+            Signed in
+          </p>
+          <p className="mt-2 truncate text-sm font-semibold text-white">
+            {user?.displayName || "Administrator"}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-white/55">{user?.email || ""}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/85">
+              {roleLabel}
+            </span>
+            <span className="inline-flex rounded-full bg-brand-orange/15 px-2.5 py-1 text-[11px] font-medium text-brand-orange">
+              {access.full ? "All admin tools" : toolCount + " tools assigned"}
+            </span>
+          </div>
+        </div>
+      }
       refresh={
         path === "profile"
           ? reload
@@ -169,18 +200,28 @@ function AdminShell({
         }
       >
         {!allowed ? (
-          <div role="alert">
-            You do not have access to this page.{" "}
-            <Link className="underline" to={base}>
-              Open your workspace
+          <div role="alert" className={panelStyle + " text-center"}>
+            <FiShield aria-hidden className="mx-auto mb-3 size-12 rounded-2xl bg-brand-peach p-3 text-brand-rust" />
+            <p className="font-semibold">You do not have access to this page.</p>
+            <p className="mt-1 text-sm text-brand-muted">Ask a full administrator if you need this tool.</p>
+            <Link className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-ink" to={base}>
+              Open your workspace <FiArrowRight aria-hidden />
             </Link>
           </div>
         ) : !path && !access.full ? (
           <section className={panelStyle}>
-            <h2 className={title}>Your assigned tools</h2>
-            <p className="mt-1 text-sm text-brand-muted">
-              You have delegated admin access.
-            </p>
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-peach text-brand-rust">
+                <FiShield size={22} aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-[.16em] text-brand-muted">Delegated access</p>
+                <h2 className={title + " mt-1"}>Your assigned tools</h2>
+                <p className="mt-2 text-sm leading-6 text-brand-muted">
+                  You have delegated admin access. These are the tools a full administrator assigned to you.
+                </p>
+              </div>
+            </div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {permissions
                 .filter(([id]) => access.permissions.includes(id))
@@ -188,11 +229,14 @@ function AdminShell({
                   <Link
                     key={id}
                     to={href(id)}
-                    className="rounded-xl border border-brand-line p-5 hover:border-brand-orange"
+                    className="group rounded-2xl border border-brand-line bg-brand-ivory/40 p-5 transition hover:-translate-y-0.5 hover:border-brand-orange hover:bg-white hover:shadow-sm"
                   >
-                    <Icon className="mb-4 text-brand-rust" size={22} />
-                    <strong>{name}</strong>
-                    <p className={muted}>{desc}</p>
+                    <div className="flex items-start justify-between gap-3">
+                      <Icon className="size-11 rounded-2xl bg-brand-peach p-2.5 text-brand-rust" aria-hidden />
+                      <FiArrowRight aria-hidden className="mt-1 text-brand-muted transition group-hover:translate-x-1 group-hover:text-brand-rust" />
+                    </div>
+                    <strong className="mt-4 block text-brand-navy">{name}</strong>
+                    <p className="mt-1 text-sm leading-6 text-brand-muted">{desc}</p>
                   </Link>
                 ))}
             </div>
@@ -205,14 +249,63 @@ function AdminShell({
   );
 }
 
+function AdminSkeleton() {
+  return (
+    <SkeletonStatus label="Loading admin dashboard…" className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <SkeletonStat key={i} />
+        ))}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <div className={panelStyle}>
+          <SkeletonBlock className="h-6 w-44" />
+          <SkeletonBlock className="mt-2 h-3 w-64 max-w-full" />
+          <SkeletonChart />
+        </div>
+        <div className={panelStyle}>
+          <SkeletonBlock className="h-6 w-36" />
+          <div className="mt-5 space-y-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <SkeletonBlock className="size-9 rounded-xl" />
+                <SkeletonBlock className="h-3 flex-1" />
+                <SkeletonBlock className="h-4 w-8" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className={panelStyle}>
+        <SkeletonBlock className="h-6 w-40" />
+        <div className="mt-5 space-y-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3 border-t border-brand-line pt-4">
+              <SkeletonBlock className="size-9 rounded-full" />
+              <div className="min-w-0 flex-1">
+                <SkeletonBlock className="h-3.5 w-44 max-w-full" />
+                <SkeletonBlock className="mt-2 h-3 w-28" />
+              </div>
+              <SkeletonBlock className="h-4 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonStatus>
+  );
+}
+
 function Load<T>({
   url,
   children,
+  skeleton,
 }: {
   url: string;
   children: (data: T) => ReactNode;
+  skeleton?: ReactNode;
 }) {
-  const [result, setResult] = useState<{ url: string; data?: T }>();
+  const [result, setResult] = useState<{ url: string; data?: T; error?: boolean }>();
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -221,28 +314,48 @@ function Load<T>({
         if (!controller.signal.aborted) setResult({ url, data });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setResult({ url });
+        if (!controller.signal.aborted) setResult({ url, error: true });
       });
     return () => controller.abort();
-  }, [url]);
+  }, [url, version]);
   if (result?.url !== url)
-    return (
-      <div className={panelStyle} role="status">
-        Loading records…
-      </div>
+    return skeleton ?? (
+      <SkeletonStatus label="Loading records…" className={panelStyle}>
+        <div aria-hidden="true" className="space-y-4">
+          <div className="flex items-center gap-3">
+            <SkeletonBlock className="size-10 rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <SkeletonBlock className="h-4 w-40 max-w-full" />
+              <SkeletonBlock className="mt-2 h-3 w-56 max-w-full" />
+            </div>
+          </div>
+          {[0, 1, 2].map((i) => (
+            <SkeletonBlock key={i} className="h-12 w-full rounded-xl" />
+          ))}
+        </div>
+      </SkeletonStatus>
     );
-  if (!result.data)
+  if (result.error || !result.data)
     return (
-      <p role="alert" className={panelStyle}>
-        Unable to load these records. Refresh to try again.
-      </p>
+      <div role="alert" className={panelStyle + " text-center"}>
+        <FiAlertCircle aria-hidden className="mx-auto mb-3 size-12 rounded-2xl bg-rose-50 p-3 text-rose-700" />
+        <p className="font-semibold">Unable to load these records.</p>
+        <p className="mt-1 text-sm text-brand-muted">Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => setVersion((n) => n + 1)}
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand-navy px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-ink"
+        >
+          <FiRefreshCw aria-hidden /> Try again
+        </button>
+      </div>
     );
   return children(result.data);
 }
 
 export function Overview() {
   return (
-    <Load<Summary> url="/admin/summary">
+    <Load<Summary> url="/admin/summary" skeleton={<AdminSkeleton />}>
       {(data) => {
         const current = data.months[data.months.length - 1];
         const peak = Math.max(1, ...data.months.map((m) => m.amount));
@@ -251,7 +364,7 @@ export function Overview() {
             "Rent collected",
             price.format(current.amount),
             monthName(current.month),
-            "payments?month=" + current.month,
+            href("payments?month=" + current.month),
             FiDollarSign,
           ],
           [
@@ -379,12 +492,7 @@ export function Overview() {
                       key={m.month}
                       className="group min-w-0 text-center"
                       aria-label={
-                        monthName(m.month) +
-                        " · " +
-                        price.format(m.amount) +
-                        " · " +
-                        m.count +
-                        " payments"
+                        monthName(m.month) + " · " + price.format(m.amount) + " · " + m.count + " payments"
                       }
                       title={
                         monthName(m.month) + " · " + price.format(m.amount)
@@ -431,13 +539,13 @@ export function Overview() {
                 <p className={"mt-1 mb-3 " + muted}>
                   {total
                     ? "Choose a queue to take action."
-                    : "You’re all caught up."}
+                    : "You're all caught up."}
                 </p>
                 {tasks.map(([name, count, path, Icon]) => (
                   <Link
                     key={path}
                     to={href(path)}
-                    className="flex items-center gap-3 border-b border-brand-line/70 py-3.5 text-sm font-medium last:border-none hover:text-brand-rust"
+                    className="group flex items-center gap-3 rounded-xl border-b border-brand-line/70 px-1 py-3.5 text-sm font-medium transition last:border-none hover:bg-brand-ivory hover:text-brand-rust"
                   >
                     <Icon className="size-9 shrink-0 rounded-xl bg-brand-ivory p-2 text-brand-rust" />
                     {name}
@@ -612,80 +720,125 @@ export function Directory({
           {message}
         </p>
       )}
-      <Load<Page<Account>> key={revision} url={url}>
-        {(data) => (
-          <>
-            <p className={"mt-6 " + muted}>{data.total} accounts</p>
-            {data.items.map((u) => (
-              <article
-                key={u.email}
-                className="mt-4 flex flex-wrap items-center gap-4 border-t border-brand-line pt-4"
-              >
-                <div className="min-w-0 flex-1 basis-48 wrap-anywhere">
-                  <h2 className="font-semibold">
-                    {u.displayName || u.name || "Unnamed account"}
-                  </h2>
-                  <p className={muted}>{u.email}</p>
-                </div>
-                <span className="rounded-full bg-brand-ivory px-3 py-1 text-sm capitalize">
-                  {u.role}
-                </span>
-                {u.ownership?.status && (
-                  <Link className="text-sm text-brand-rust" to={href("owners")}>
-                    Owner · {u.ownership.status}
-                  </Link>
+      <Load<Page<Account>>
+        key={revision}
+        url={url}
+        skeleton={
+          <SkeletonStatus label="Loading accounts…" className="mt-6 block">
+            <SkeletonTable rows={6} />
+          </SkeletonStatus>
+        }
+      >
+        {(data) => {
+          const q = (params.get("q") || "").trim().toLowerCase();
+          return (
+            <>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                <p className={muted}>{data.total} accounts</p>
+                {(params.get("q") || params.get("role")) && (
+                  <p className="text-xs text-brand-muted">Showing filtered results</p>
                 )}
-                {access ? (
-                  <AccessEditor
-                    account={u}
-                    onSave={(text) => {
-                      setMessage(text);
-                      refresh((n) => n + 1);
-                    }}
-                  />
-                ) : u.role === "member" ? (
-                  <button
-                    className="rounded-full border border-brand-line px-4 py-2 text-sm hover:text-brand-rust"
-                    disabled={busy}
-                    onClick={() => remove(u.email)}
-                  >
-                    Remove membership
-                  </button>
-                ) : (
-                  <Link
-                    className="text-sm font-medium text-brand-rust"
-                    to={href("permissions?q=" + encodeURIComponent(u.email))}
-                  >
-                    Permissions <FiChevronRight className="inline" />
-                  </Link>
-                )}
-              </article>
-            ))}
-            {(page > 1 || data.pages > 1) && (
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  disabled={page <= 1}
-                  className={button}
-                  onClick={() => jump(page - 1)}
-                >
-                  Previous
-                </button>
-                <span>
-                  {page > data.pages
-                    ? "No more records"
-                    : "Page " + page + " of " + data.pages}
-                </span>
-                <button
-                  disabled={page >= data.pages}
-                  className={button}
-                  onClick={() => jump(page + 1)}
-                >
-                  Next
-                </button>
               </div>
-            )}
-          </>
-        )}
+              {!data.items.length ? (
+                <div className="mt-4 rounded-2xl border border-dashed border-brand-line bg-brand-ivory/40 px-6 py-10 text-center">
+                  <FiUsers aria-hidden className="mx-auto mb-3 size-12 rounded-2xl bg-white p-3 text-brand-muted" />
+                  <p className="font-semibold">No accounts found</p>
+                  <p className="mt-1 text-sm text-brand-muted">Try a different name, email, or account type.</p>
+                </div>
+              ) : (
+                <div className="mt-4 overflow-hidden rounded-2xl border border-brand-line bg-white">
+                  {data.items.map((u) => {
+                    const name = u.displayName || u.name || "Unnamed account";
+                    const initials = name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join("")
+                      .toUpperCase() || "?";
+                    return (
+                      <article
+                        key={u.email}
+                        className="flex flex-col gap-4 border-b border-brand-line/70 px-4 py-4 last:border-b-0 sm:px-5 lg:flex-row lg:items-center"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-peach text-sm font-bold text-brand-rust" aria-hidden="true">
+                            {initials}
+                          </span>
+                          <div className="min-w-0 wrap-anywhere">
+                            <h2 className="font-semibold text-brand-navy">{name}</h2>
+                            <p className="text-sm text-brand-muted">{u.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                          <span className="rounded-full bg-brand-ivory px-3 py-1 text-xs font-semibold capitalize text-brand-navy ring-1 ring-brand-line">
+                            {u.role}
+                          </span>
+                          {u.ownership?.status && (
+                            <Link
+                              className="rounded-full bg-brand-peach/60 px-3 py-1 text-xs font-medium text-brand-rust hover:bg-brand-peach"
+                              to={href("owners")}
+                            >
+                              Owner · {u.ownership.status}
+                            </Link>
+                          )}
+                          {access ? (
+                            <AccessEditor
+                              account={u}
+                              autoOpen={Boolean(q) && u.email.toLowerCase() === q}
+                              onSave={(text) => {
+                                setMessage(text);
+                                refresh((n) => n + 1);
+                              }}
+                            />
+                          ) : u.role === "member" ? (
+                            <button
+                              className="rounded-full border border-brand-line px-4 py-2 text-sm font-medium hover:border-brand-rust hover:text-brand-rust disabled:opacity-50"
+                              disabled={busy}
+                              onClick={() => remove(u.email)}
+                            >
+                              Remove membership
+                            </button>
+                          ) : (
+                            <Link
+                              className="inline-flex items-center gap-1 rounded-full border border-brand-line px-4 py-2 text-sm font-medium text-brand-rust hover:border-brand-rust"
+                              to={href("permissions?q=" + encodeURIComponent(u.email))}
+                            >
+                              Permissions <FiChevronRight className="inline" />
+                            </Link>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              {(page > 1 || data.pages > 1) && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-brand-line pt-4 text-sm">
+                  <button
+                    disabled={page <= 1}
+                    className={button}
+                    onClick={() => jump(page - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span className="text-brand-muted">
+                    {page > data.pages
+                      ? "No more records"
+                      : "Page " + page + " of " + data.pages}
+                  </span>
+                  <button
+                    disabled={page >= data.pages}
+                    className={button}
+                    onClick={() => jump(page + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        }}
       </Load>
     </section>
   );
@@ -1029,7 +1182,7 @@ function PaymentDirectory() {
                       onClick={() => setParams({})}
                       className="mt-2 text-sm font-medium text-brand-rust"
                     >
-                      Show all payments
+                      Show all
                     </button>
                   )}
                 </div>

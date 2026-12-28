@@ -34,6 +34,8 @@ type Details = Partial<Apartment> & {
 type Row = Details & {
   _id: string;
   published?: boolean;
+  assigned?: boolean;
+  sample?: boolean;
   leased?: boolean;
   management?: {
     status: string;
@@ -44,6 +46,7 @@ type Row = Details & {
 };
 type Portfolio = { buildings: Building[]; units: Row[] };
 type Team = {
+  all: Row[];
   rented?: Row[];
   pending: Row[];
   unassigned: Row[];
@@ -485,8 +488,8 @@ export default function PropertyManager({
   };
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const [tab, setTab] = useState<"pending" | "rented" | "unassigned">(
-    "pending",
+  const [tab, setTab] = useState<"all" | "pending" | "rented" | "unassigned">(
+    "all",
   );
   const [page, setPage] = useState(1);
   const [assigning, setAssigning] = useState("");
@@ -499,6 +502,7 @@ export default function PropertyManager({
   function rows(items: Row[]) {
     return items.length ? (
       items.map((row) => {
+        const unassigned = admin && (tab === "unassigned" || row.assigned === false);
         const m = row.management,
           latest = row.leased ? row : m?.draft || row;
         const building = buildings.find((b) => b._id === row.buildingId);
@@ -533,12 +537,14 @@ export default function PropertyManager({
               <h3 className="font-bold">{latest.name || row.apartmentNo}</h3>
               <p className="mt-1 text-sm text-brand-muted">
                 {!admin && building && <>{building.name} &middot; </>}
-                {number} &middot; {price.format(latest.rent!)}/mo
+                {admin && row.sample && <>Sample &middot; </>}{number} &middot; {price.format(latest.rent!)}/mo
               </p>
               {admin && !row.leased ? (
                 <span className="mt-2 inline-block rounded-full bg-brand-peach px-3 py-1 text-xs font-medium text-brand-rust">
-                  {tab === "unassigned"
+                  {unassigned
                     ? "Unassigned"
+                    : m?.status !== "pending"
+                      ? row.published === false ? "Offline" : "Published"
                     : row.published === false
                       ? "New listing"
                       : "Proposed update"}
@@ -604,7 +610,7 @@ export default function PropertyManager({
                   Pause
                 </button>
               )}
-              {admin && tab === "unassigned" ? (
+              {unassigned ? (
                 <button
                   className={button}
                   disabled={!data || !("owners" in data) || !data.owners.length}
@@ -612,6 +618,8 @@ export default function PropertyManager({
                 >
                   Assign owner
                 </button>
+              ) : admin && !row.leased && m?.status !== "pending" && tab === "all" ? (
+                <span className="text-sm text-brand-muted">Owner assigned</span>
               ) : row.leased ? (
                 !admin && (
                   <Link className={secondary} to="?view=tenants">
@@ -675,7 +683,23 @@ export default function PropertyManager({
           </button>
         )}
         {!data ? (
-          !error && "Loading properties…"
+          !error && (
+            <div role="status" aria-busy="true" className="space-y-4">
+              <span className="sr-only">Loading properties…</span>
+              <div className="h-4 w-40 animate-pulse rounded bg-brand-navy/[.06]" />
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="overflow-hidden rounded-3xl border border-brand-line bg-white">
+                    <div className="aspect-[1.25] animate-pulse bg-brand-navy/[.06]" />
+                    <div className="space-y-2 p-5">
+                      <div className="h-4 w-2/3 animate-pulse rounded bg-brand-navy/[.06]" />
+                      <div className="h-3 w-1/2 animate-pulse rounded bg-brand-navy/[.06]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
         ) : unit ? (
           "buildings" in data ? (
             <Editor unit={unit} buildings={data.buildings} save={save} />
@@ -869,9 +893,10 @@ export default function PropertyManager({
           </>
         ) : (
           <div className="@container space-y-5">
-            <div className="grid grid-cols-3 gap-2 @lg:gap-4">
+            <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4 @lg:gap-4">
               {(
                 [
+                  ["all", "All Properties", FiLayers],
                   ["pending", "Pending", FiClock],
                   ["rented", "Rented", FiHome],
                   ["unassigned", "Unassigned", FiUserPlus],
@@ -911,6 +936,7 @@ export default function PropertyManager({
                 <h2 className="text-xl font-bold">
                   {
                     {
+                      all: "All apartments",
                       pending: "Awaiting publication",
                       rented: "Rented apartments",
                       unassigned: "Assign an owner",
@@ -933,7 +959,7 @@ export default function PropertyManager({
                   />
                 </label>
               </div>
-              {tab === "unassigned" &&
+              {(tab === "unassigned" || tab === "all") &&
                 !data.owners.length &&
                 !!data.unassigned.length && (
                   <p className="mt-4 text-sm text-brand-rust">
@@ -961,6 +987,7 @@ export default function PropertyManager({
                         {query
                           ? "No matching apartments"
                           : {
+                              all: "No apartments found.",
                               pending: "No listings waiting for review.",
                               rented: "No rented apartments yet.",
                               unassigned: "No apartments awaiting assignment.",
@@ -986,7 +1013,7 @@ export default function PropertyManager({
                             {rows([
                               tab === "rented" ? { ...row, leased: true } : row,
                             ])}
-                            {assigning === row._id && tab === "unassigned" && (
+                            {assigning === row._id && (tab === "unassigned" || row.assigned === false) && (
                               <form
                                 className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-brand-ivory p-4 text-sm"
                                 onSubmit={(e) => {

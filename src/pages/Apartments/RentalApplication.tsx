@@ -9,6 +9,21 @@ const labels = [
   "Household & income",
   "Documents & consent",
 ];
+const uploads = {
+  identity: "National ID or passport",
+  income: "Proof of income",
+  student: "Student ID",
+  reference: "Rental reference",
+  employment: "Employment letter",
+};
+function encode(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
 const groups = [
   [
     ["fullName", "Full legal name"],
@@ -41,12 +56,15 @@ export default function RentalApplication({
   submit: (data: Record<string, unknown>) => void;
   cancel: () => void;
 }) {
+  const [files, setFiles] = useState<Record<string, File>>({});
+  const [reading, setReading] = useState(false);
+  const [issue, setIssue] = useState("");
   const [step, setStep] = useState(0);
   const [values, save] = useState<Record<string, string>>({});
   return (
     <form
       className="mt-4 space-y-4 text-brand-navy"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const data = {
           ...values,
@@ -57,15 +75,33 @@ export default function RentalApplication({
           setStep(step + 1);
           return;
         }
-        const { identity, proof, ...rest } = data;
-        submit({
-          ...rest,
-          months: Number(data.months),
-          occupants: Number(data.occupants),
-          income: Number(data.income),
-          documents: { identity, income: proof },
-          consent: true,
-        });
+        if (!files.identity || !files.income)
+          return setIssue("Attach both required documents.");
+        setReading(true);
+        setIssue("");
+        try {
+          const documents = Object.fromEntries(
+            await Promise.all(
+              Object.entries(files).map(async ([key, file]) => [
+                key,
+                await encode(file),
+              ]),
+            ),
+          );
+
+          submit({
+            ...data,
+            months: Number(data.months),
+            occupants: Number(data.occupants),
+            income: Number(data.income),
+            documents,
+            consent: true,
+          });
+        } catch {
+          setIssue("Could not read your files. Please select them again.");
+        } finally {
+          setReading(false);
+        }
       }}
     >
       <div className="flex gap-1">
@@ -122,39 +158,61 @@ export default function RentalApplication({
               <br />
               {values.start} &middot; {values.months} calendar billing months
             </p>
-            <label className="block text-sm font-medium">
-              Identity sample
-              <select
-                name="identity"
-                defaultValue={values.identity || ""}
-                className={field}
-                required
-              >
-                <option value="">Choose a simulated document</option>
-                <option>Sample ID</option>
-                <option>Sample passport</option>
-              </select>
-            </label>
-            <label className="block text-sm font-medium">
-              Income sample
-              <select
-                name="proof"
-                defaultValue={values.proof || ""}
-                className={field}
-                required
-              >
-                <option value="">Choose a simulated document</option>
-                <option>Sample payslip</option>
-                <option>Sample income statement</option>
-              </select>
-            </label>
+            <p className="text-sm text-brand-muted">
+              PDF, JPG or PNG up to 500 KB each. You and the assigned owner can
+              access these files during review for up to 30 days.
+            </p>
+            {Object.entries(uploads).map(([key, label]) => {
+              const required = key === "identity" || key === "income";
+              return (
+                <label key={key} className="block text-sm font-medium">
+                  {label}
+                  {required ? "" : " (optional)"}
+                  <input
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/png"
+                    className={field}
+                    required={required && !files[key]}
+                    disabled={reading || busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      const next = { ...files };
+                      delete next[key];
+                      setIssue("");
+                      if (file) {
+                        if (
+                          file.size > 512000 ||
+                          !file.size ||
+                          ![
+                            "image/jpeg",
+                            "image/png",
+                            "application/pdf",
+                          ].includes(file.type)
+                        ) {
+                          setIssue("Choose a PDF, JPG or PNG up to 500 KB.");
+                          e.target.value = "";
+                        } else next[key] = file;
+                      }
+                      setFiles(next);
+                    }}
+                  />
+                  {files[key] && (
+                    <span className="block text-xs break-all">
+                      {files[key].name}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
             <label className="flex items-start gap-2 text-sm">
               <input className="mt-1" required type="checkbox" />I consent to
-              sharing this application with the property owner for review.
+              sharing this application and attached documents with the property
+              owner for review.
             </label>
           </>
         )}
       </div>
+      {issue && <p role="alert">{issue}</p>}
       {error && (
         <p role="alert" className="text-sm text-brand-rust">
           {error}
@@ -163,7 +221,7 @@ export default function RentalApplication({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || reading}
           className="text-sm font-semibold"
           onClick={(e) => {
             if (!step) return cancel();
@@ -176,7 +234,7 @@ export default function RentalApplication({
         >
           {step ? "Back" : "Cancel"}
         </button>
-        <button type="submit" disabled={busy} className={button}>
+        <button type="submit" disabled={busy || reading} className={button}>
           {busy
             ? "Submitting..."
             : step === 2

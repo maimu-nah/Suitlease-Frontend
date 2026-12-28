@@ -67,7 +67,17 @@ export function Requests({ team }: { team: boolean }) {
           </button>
         </p>
       )}
-      {!rows && !error && <p>Loading requests…</p>}
+      {!rows && !error && (
+        <div role="status" aria-busy="true" className="space-y-3">
+          <span className="sr-only">Loading requests…</span>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rounded-xl border border-brand-line bg-white p-4">
+              <div className="h-4 w-48 max-w-full animate-pulse rounded bg-brand-navy/[.06]" />
+              <div className="mt-2 h-3 w-64 max-w-full animate-pulse rounded bg-brand-navy/[.06]" />
+            </div>
+          ))}
+        </div>
+      )}
       {team && notice && (
         <p
           role="status"

@@ -90,9 +90,18 @@ function Published({
           Could not load notices. Refresh to try again.
         </p>
       ) : !matches ? (
-        <p role="status" className="mt-4 text-sm text-brand-muted">
-          Loading notices...
-        </p>
+        <div role="status" aria-busy="true" className="mt-4 space-y-3">
+          <span className="sr-only">Loading notices…</span>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 py-2">
+              <div className="size-10 shrink-0 animate-pulse rounded-xl bg-brand-navy/[.06]" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3.5 w-2/3 animate-pulse rounded bg-brand-navy/[.06]" />
+                <div className="h-3 w-24 animate-pulse rounded bg-brand-navy/[.06]" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : !matches.length ? (
         <p className="mt-5 rounded-xl bg-brand-ivory p-5 text-center text-sm text-brand-muted">
           {term ? "No matching notices." : "No announcements published yet."}

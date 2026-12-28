@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { api } from "../../api";
-import { FiFileText, FiChevronDown } from "react-icons/fi";
+import { FiCheckCircle, FiClock, FiChevronDown, FiFileText } from "react-icons/fi";
 const Checkout = lazy(() => import("./MakePayment"));
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -49,7 +49,8 @@ type Application = {
   emergencyName: string;
   emergencyPhone: string;
   relationship: string;
-  documents: { identity: string; income: string };
+  documents: string[];
+  expiresAt?: string;
 };
 type Bill = {
   invoiceId: string;
@@ -179,83 +180,249 @@ function Agreement({
           ? "Closed"
           : file.status),
   ];
+  const status = file.accepted
+    ? { label: "Active", tone: "bg-emerald-50 text-emerald-800", Icon: FiCheckCircle }
+    : file.status === "checked"
+      ? { label: "Closed", tone: "bg-brand-navy/5 text-brand-muted", Icon: FiCheckCircle }
+      : file.status === "signed"
+        ? { label: "Signed", tone: "bg-emerald-50 text-emerald-800", Icon: FiCheckCircle }
+        : { label: "Offer sent", tone: "bg-brand-peach text-brand-rust", Icon: FiClock };
+  const lastDay = date(new Date(+new Date(c.endsAt) - 1).toISOString());
+  const fmtDay = (v: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(v) ? date(v + "T00:00:00Z") : v;
+  const terms = [
+    ["Utilities", c.utilities],
+    ["Maintenance", c.maintenance],
+    ["Termination & notice", c.termination],
+    ["Other terms & deposit return", c.conditions],
+  ] as const;
   return (
     <section className="space-y-4">
-      <div className="space-y-2 rounded-xl border border-brand-line bg-white p-5 leading-relaxed wrap-anywhere">
-        {lines.map((line, i) => (
-          <p
-            key={i}
-            className={i === 0 ? "font-heading text-lg font-bold" : ""}
-          >
-            {line}
+      <div className="overflow-hidden rounded-2xl border border-brand-line bg-white">
+        <div className="flex flex-col items-center gap-4 border-b border-brand-line bg-brand-ivory/60 px-5 py-6 text-center sm:px-6">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-[.16em] text-brand-muted uppercase">
+              SuiteLease
+            </p>
+            <h4 className="mt-2 font-heading text-xl font-bold text-brand-navy sm:text-2xl">
+              Rental agreement
+            </h4>
+            <p className="mt-2 text-sm text-brand-muted wrap-anywhere">
+              Apartment {file.apartmentNo} <span aria-hidden>·</span> {c.address}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="rounded-full border border-brand-line bg-white px-3 py-1 text-xs font-semibold text-brand-navy">
+              Version {c.version}
+            </span>
+            <span
+              className={
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold " +
+                status.tone
+              }
+            >
+              <status.Icon aria-hidden className="size-3.5" />
+              {status.label}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-px bg-brand-line sm:grid-cols-2">
+          {[
+            ["Monthly rent", usd(file.rent)],
+            ["Security deposit", usd(c.deposit)],
+            ["Lease term", fmtDay(c.start) + " → " + lastDay + " (UTC)"],
+            ["Payment due", "Day " + c.dueDay + " monthly"],
+          ].map(([label, value]) => (
+            <div key={label} className="bg-white px-5 py-4 sm:px-6">
+              <p className="text-xs font-medium tracking-wide text-brand-muted uppercase">
+                {label}
+              </p>
+              <p className="mt-1.5 text-sm font-semibold text-brand-navy wrap-anywhere">
+                {value}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="border-t border-brand-line bg-white px-5 py-3 text-xs leading-relaxed text-brand-muted sm:px-6">
+          Full calendar months, including the first partial month. First payment is due at signing.
+        </p>
+
+        <div className="divide-y divide-brand-line border-t border-brand-line">
+          {terms.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex flex-col gap-2 bg-white px-5 py-4 sm:flex-row sm:items-start sm:gap-8 sm:px-6"
+            >
+              <p className="text-xs font-medium tracking-wide text-brand-muted uppercase sm:w-56 sm:shrink-0">
+                {label}
+              </p>
+              <p className="min-w-0 flex-1 text-sm leading-relaxed text-brand-navy wrap-anywhere sm:text-right">
+                {value}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-brand-line px-5 py-5 sm:px-6">
+          <p className="text-xs font-medium tracking-wide text-brand-muted uppercase">
+            Signatures
           </p>
-        ))}
-      </div>
-      <button
-        className={secondary}
-        onClick={() => printCopy(lines.join("\n\n"))}
-      >
-        Print / Save PDF
-      </button>
-      {file.status === "offered" &&
-        (owner ? (
-          <button
-            className={secondary}
-            onClick={() => send({ action: "withdraw", version: c.version })}
-          >
-            Withdraw offer
-          </button>
-        ) : (
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send({
-                action: "sign",
-                version: c.version,
-                signature: new FormData(e.currentTarget).get("signature"),
-                consent: true,
-              });
-            }}
-          >
-            <label className="block font-medium">
-              Type your full name to sign
-              <input
-                className={input}
-                name="signature"
-                autoComplete="off"
-                placeholder={c.tenantName}
-                required
-              />
-            </label>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" required />I accept this version and the
-              payment terms above.
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button className={primary}>Sign agreement</button>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {[
+              { role: "Owner", sig: c.owner, fallback: "Owner" },
+              { role: "Tenant", sig: c.tenant, fallback: c.tenantName },
+            ].map(({ role, sig, fallback }) => (
+              <div
+                key={role}
+                className={
+                  "rounded-xl border p-4 " +
+                  (sig
+                    ? "border-emerald-200 bg-emerald-50/40"
+                    : "border-brand-line bg-brand-ivory/50")
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-brand-navy">{role}</p>
+                  {sig ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
+                      <FiCheckCircle aria-hidden /> Signed
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-rust">
+                      <FiClock aria-hidden /> Awaiting signature
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm font-medium text-brand-navy wrap-anywhere">
+                  {sig?.name || fallback}
+                </p>
+                <p className="text-sm text-brand-muted wrap-anywhere">
+                  {sig?.email || c.tenantEmail}
+                </p>
+                <p className="mt-2 text-xs text-brand-muted">
+                  {sig ? "Signed " + sig.date : "Not signed yet"}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {file.termHistory?.some((t) => t.decision === "accept") && (
+          <div className="border-t border-brand-line px-5 py-4 text-sm text-brand-muted sm:px-6">
+            {file.termHistory
+              .filter((t) => t.decision === "accept")
+              .map((t, i) => (
+                <p key={i}>
+                  Extension accepted {t.decidedAt} through{" "}
+                  {date(new Date(+new Date(t.endsAt) - 1).toISOString())}
+                </p>
+              ))}
+          </div>
+        )}
+
+        <div className="flex flex-col items-center gap-4 border-t border-brand-line bg-brand-ivory/40 px-5 py-5 text-center sm:px-6">
+          <div className="min-w-0 space-y-1 text-xs text-brand-muted">
+            <p className="wrap-anywhere">
+              <span className="font-medium text-brand-navy">Agreement ID</span>{" "}
+              <span className="font-mono select-all">{file._id}</span>
+            </p>
+            <p className="wrap-anywhere">
+              <span className="font-medium text-brand-navy">Tenant</span> {c.tenantName} ({c.tenantEmail})
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => printCopy(lines.join("\n\n"))}
+            >
+              Print / Save PDF
+            </button>
+            {file.status === "offered" && owner && (
               <button
                 type="button"
-                className={secondary}
-                onClick={() => send({ action: "decline", version: c.version })}
+                className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-medium text-rose-800 hover:bg-rose-50"
+                onClick={() => send({ action: "withdraw", version: c.version })}
               >
-                Decline offer
+                Withdraw offer
               </button>
-            </div>
-          </form>
-        ))}
+            )}
+          </div>
+        </div>
+      </div>
+
+      {file.status === "offered" && !owner && (
+        <form
+          className="space-y-4 rounded-2xl border border-brand-orange/20 bg-brand-peach/40 p-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send({
+              action: "sign",
+              version: c.version,
+              signature: new FormData(e.currentTarget).get("signature"),
+              consent: true,
+            });
+          }}
+        >
+          <div>
+            <h5 className="font-heading text-base font-bold text-brand-navy">Sign this agreement</h5>
+            <p className="mt-1 text-sm text-brand-muted">
+              Review the terms above, then type your full legal name to sign.
+            </p>
+          </div>
+          <label className="block text-sm font-medium text-brand-navy">
+            Type your full name to sign
+            <input
+              className={input}
+              name="signature"
+              autoComplete="off"
+              placeholder={c.tenantName}
+              required
+            />
+          </label>
+          <label className="flex items-start gap-2 text-sm text-brand-navy">
+            <input type="checkbox" required className="mt-1" />I accept this version and the
+            payment terms above.
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className={primary}>Sign agreement</button>
+            <button
+              type="button"
+              className={secondary}
+              onClick={() => send({ action: "decline", version: c.version })}
+            >
+              Decline offer
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }
 function Applicant({
+  id,
   a,
   owner,
   send,
 }: {
+  id: string;
   a: Application;
   owner: boolean;
   send: Send;
 }) {
+  const [issue, setIssue] = useState("");
+  if (
+    !Array.isArray(a.documents) ||
+    !a.expiresAt ||
+    Date.parse(a.expiresAt) <= Date.now()
+  )
+    return (
+      <p>
+        Documents required. The applicant can resubmit from the apartment
+        listing.
+      </p>
+    );
   return (
     <>
       <h4 className="font-heading text-lg font-bold">Rental application</h4>
@@ -271,10 +438,6 @@ function Applicant({
             "Emergency contact",
             a.emergencyName + " (" + a.relationship + ") / " + a.emergencyPhone,
           ],
-          [
-            "Simulated documents",
-            a.documents.identity + " / " + a.documents.income,
-          ],
         ].map(([k, v]) => (
           <div key={k}>
             <p className="text-xs text-brand-muted">{k}</p>
@@ -283,42 +446,41 @@ function Applicant({
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={secondary}
-          onClick={() =>
-            printCopy(
-              [
-                "SuiteLease / Simulated document",
-                a.documents.identity,
-                a.fullName,
-                a.address,
-                "Demo only. Identity has not been verified.",
-              ].join("\n"),
-            )
-          }
-        >
-          View sample identity document
-        </button>
-        <button
-          type="button"
-          className={secondary}
-          onClick={() =>
-            printCopy(
-              [
-                "SuiteLease / Simulated document",
-                a.documents.income,
-                a.fullName,
-                a.occupation,
-                a.employer,
-                usd(a.income) + " monthly",
-                "Demo only. Income has not been verified.",
-              ].join("\n"),
-            )
-          }
-        >
-          View sample income document
-        </button>
+        {a.documents.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            className={secondary}
+            onClick={async () => {
+              try {
+                const response = await api.get<Blob>(
+                  "/" +
+                    (owner ? "owner" : "tenant") +
+                    "/rentals/" +
+                    id +
+                    "/documents/" +
+                    kind,
+                  { responseType: "blob" },
+                );
+                const url = URL.createObjectURL(response.data);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download =
+                  kind +
+                  (response.data.type === "application/pdf" ? ".pdf" : ".webp");
+                link.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+              } catch {
+                setIssue(
+                  "Document unavailable. Refresh the application or check the review deadline.",
+                );
+              }
+            }}
+          >
+            Download {kind} document
+          </button>
+        ))}
+        {issue && <p role="alert">{issue}</p>}
       </div>
       {owner && (
         <form
@@ -388,7 +550,7 @@ function Applicant({
             ))}
           </div>
           <label className="flex items-start gap-2">
-            <input type="checkbox" required />I reviewed the simulated documents
+            <input type="checkbox" required />I reviewed the submitted documents
             and sign these terms.
           </label>
           <button className={primary}>Sign &amp; send offer</button>
@@ -722,11 +884,18 @@ export default function RentalFile({
       <button
         aria-expanded={open}
         onClick={() => toggle(!open)}
-        className="flex items-center gap-2 py-2 font-semibold text-brand-rust"
+        className="group flex w-full items-center gap-3 rounded-xl border border-brand-line bg-brand-ivory/60 px-4 py-3 text-left font-semibold text-brand-navy hover:border-brand-navy/20 hover:bg-brand-ivory"
       >
-        <FiFileText />
-        Rental file &amp; monthly ledger{" "}
-        <FiChevronDown className={open ? "rotate-180" : ""} />
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-rust shadow-sm ring-1 ring-brand-line">
+          <FiFileText aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block">Rental file &amp; monthly ledger</span>
+          <span className="block text-xs font-normal text-brand-muted">
+            {open ? "Hide agreement, payments, and notes" : "View agreement, payments, and notes"}
+          </span>
+        </span>
+        <FiChevronDown aria-hidden className={"shrink-0 text-brand-muted transition-transform " + (open ? "rotate-180" : "")} />
       </button>
       {open && (
         <div className="mt-2 rounded-2xl border border-brand-line bg-brand-ivory p-4 sm:p-6">
@@ -740,7 +909,12 @@ export default function RentalFile({
                 Apartment {file.apartmentNo} &middot; {usd(file.rent)} / month
               </strong>
               {file.status === "pending" && file.application && (
-                <Applicant a={file.application} owner={owner} send={send} />
+                <Applicant
+                  id={file._id}
+                  a={file.application}
+                  owner={owner}
+                  send={send}
+                />
               )}
               {file.contract && (
                 <Agreement file={file} owner={owner} send={send} />
@@ -775,12 +949,20 @@ export default function RentalFile({
                     const action = form.get("action");
                     const body = { action, text: form.get("text") };
                     const photo = form.get("attachment");
-                    if (action === "maintenance" && photo instanceof File && photo.size) {
+                    if (
+                      action === "maintenance" &&
+                      photo instanceof File &&
+                      photo.size
+                    ) {
                       setBusy(true);
                       setError("");
                       void maintenancePhoto(photo)
-                        .then(value => send({ ...body, photo: value }))
-                        .catch(() => setError("Could not attach the photo. Try a smaller JPG, PNG or WebP."))
+                        .then((value) => send({ ...body, photo: value }))
+                        .catch(() =>
+                          setError(
+                            "Could not attach the photo. Try a smaller JPG, PNG or WebP.",
+                          ),
+                        )
                         .finally(() => setBusy(false));
                     } else void send(body);
                   }}
@@ -808,9 +990,17 @@ export default function RentalFile({
                     minLength={2}
                     maxLength={800}
                   />
-                  {!owner && <label className="block">Maintenance photo (optional)
-                    <input className={input} type="file" name="attachment" accept="image/jpeg,image/png,image/webp" />
-                  </label>}
+                  {!owner && (
+                    <label className="block">
+                      Maintenance photo (optional)
+                      <input
+                        className={input}
+                        type="file"
+                        name="attachment"
+                        accept="image/jpeg,image/png,image/webp"
+                      />
+                    </label>
+                  )}
                   <button className={primary}>
                     Share with {owner ? "tenant" : "owner"}
                   </button>
@@ -835,10 +1025,18 @@ export default function RentalFile({
                         {latest?.state || "Earlier request"}
                       </p>
                       <p>{request.text}</p>
-                      {request.photo?.startsWith("data:image/webp;base64,") && <img className="mt-3 max-h-48 rounded-lg object-contain" src={request.photo} alt="Photo attached to maintenance request" />}
+                      {request.photo?.startsWith("data:image/webp;base64,") && (
+                        <img
+                          className="mt-3 max-h-48 rounded-lg object-contain"
+                          src={request.photo}
+                          alt="Photo attached to maintenance request"
+                        />
+                      )}
                       {updates?.slice(1).map((update, i) => (
                         <p key={i} className="mt-2 text-brand-muted">
-                          {update.state} ? {update.text}{update.assignee && " ? Assigned to " + update.assignee}
+                          {update.state} ? {update.text}
+                          {update.assignee &&
+                            " ? Assigned to " + update.assignee}
                         </p>
                       ))}
                       {owner &&
@@ -854,7 +1052,9 @@ export default function RentalFile({
                                 action: "repair-update",
                                 requestId: request.requestId,
                                 state: fields.get("state"),
-                                assignee: String(fields.get("assignee") || "").trim() || undefined,
+                                assignee:
+                                  String(fields.get("assignee") || "").trim() ||
+                                  undefined,
                                 text: fields.get("text"),
                               });
                             }}
@@ -870,7 +1070,11 @@ export default function RentalFile({
                             </label>
                             <label>
                               Assigned to (optional)
-                              <input name="assignee" className={input} maxLength={100} />
+                              <input
+                                name="assignee"
+                                className={input}
+                                maxLength={100}
+                              />
                             </label>
                             <label>
                               Appointment details or resolution

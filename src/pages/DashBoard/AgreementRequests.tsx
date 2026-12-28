@@ -1,5 +1,5 @@
 import RentalFile from "./RentalFile";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isAxiosError } from "axios";
 import {
   FiCheckCircle,
@@ -11,6 +11,7 @@ import {
 import { api } from "../../api";
 
 import { price } from "../Apartments/listing";
+import { SkeletonCard, SkeletonStatus } from "../../Components/Skeleton";
 
 const filters = [
   ["all", "All pending", FiClock],
@@ -66,7 +67,7 @@ export default function AgreementRequests() {
       await api.patch("/agreements/respond/" + row._id, { accepted: false });
       setRows((list) => list?.filter((item) => item._id !== row._id));
       setNotice(
-        "Request declined for " + row.email + " · Apartment " + row.apartmentNo,
+        "Request declined for " + row.email + " Â· Apartment " + row.apartmentNo,
       );
     } catch (e) {
       setError(
@@ -110,7 +111,13 @@ export default function AgreementRequests() {
           {notice}
         </p>
       )}
-      {!rows && !error && <p role="status">Loading agreements...</p>}
+      {!rows && !error && (
+        <SkeletonStatus label="Loading agreements…" className="space-y-4">
+          {Array.from({ length: 3 }, (_, i) => (
+            <SkeletonCard key={i} lines={2} />
+          ))}
+        </SkeletonStatus>
+      )}
       {rows && <AgreementQueue rows={rows} busy={busy} decide={decide} />}
     </section>
   );
@@ -121,11 +128,15 @@ export function AgreementQueue({
   busy,
   decide,
   onChange,
+  awaiting = 0,
+  beforeList,
 }: {
   onChange?: () => void;
   rows: Request[];
   busy: boolean;
   decide: (row: Request) => Promise<void>;
+  awaiting?: number;
+  beforeList?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -175,7 +186,10 @@ export function AgreementQueue({
       className="@container min-w-0 space-y-5 text-brand-navy disabled:opacity-70"
     >
       <div
-        className="grid grid-cols-3 gap-2 @lg:gap-4"
+        className={
+          "grid gap-2 @lg:gap-4 " +
+          (onChange ? "grid-cols-2 @xl:grid-cols-4" : "grid-cols-3")
+        }
         role="group"
         aria-label="Filter requests"
       >
@@ -211,8 +225,27 @@ export function AgreementQueue({
             </span>
           </button>
         ))}
+        {onChange && (
+          <a
+            href={awaiting ? "#awaiting-signature" : undefined}
+            aria-label={"Awaiting signature: " + awaiting}
+            className="flex min-w-0 flex-col items-start gap-2 rounded-2xl border border-brand-navy/10 bg-white p-2.5 text-left shadow-sm transition-colors hover:border-brand-orange @lg:flex-row @lg:items-center @lg:gap-4 @lg:p-5"
+          >
+            <FiCheckCircle
+              aria-hidden
+              className="size-8 shrink-0 rounded-xl bg-brand-peach p-2 text-brand-rust @lg:size-12 @lg:p-3"
+            />
+            <span className="text-xs font-medium @lg:text-sm">
+              Awaiting signature
+              <strong className="mt-1 block font-heading text-2xl leading-none tabular-nums @lg:text-3xl">
+                {awaiting}
+              </strong>
+            </span>
+          </a>
+        )}
       </div>
-      <section className="overflow-hidden rounded-3xl border border-brand-navy/10 bg-white shadow-sm">
+      {beforeList}
+      <section id="awaiting-signature" className="scroll-mt-24 overflow-hidden rounded-3xl border border-brand-navy/10 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 @lg:px-6">
           <h2 className="text-xl font-bold">Pending agreements</h2>
           <div className="flex w-full flex-wrap gap-2 @3xl:w-[25rem] @3xl:flex-nowrap">

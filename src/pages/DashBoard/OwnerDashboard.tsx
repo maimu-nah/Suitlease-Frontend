@@ -299,27 +299,89 @@ function Report({ view }: { view: string }) {
               : undefined;
       return { ...request, property: unit?.name, unavailable };
     });
+    const heldCards = held.map((r) => {
+      const name = r.name?.trim() || r.email.split("@")[0];
+      const initials = name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join("")
+        .toUpperCase();
+      const signed = r.status === "signed";
+      return (
+        <section
+          key={r._id}
+          id={r.status === "offered" ? "awaiting-signature" : undefined}
+          className="overflow-hidden rounded-[1.35rem] border border-brand-navy/10 bg-white shadow-[0_5px_22px_rgba(15,36,72,.035)]"
+        >
+          <div className="border-b border-brand-line bg-[linear-gradient(135deg,#fbfcfe_0%,#fff7f2_100%)] px-5 py-5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <span
+                aria-hidden
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-navy text-sm font-bold text-white sm:size-12"
+              >
+                {initials}
+              </span>
+              <div className="min-w-0 wrap-anywhere">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <span className="rounded-full bg-brand-navy/5 px-2.5 py-1 text-xs font-semibold text-brand-navy">
+                    Apartment {r.apartmentNo}
+                  </span>
+                  <span
+                    className={
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold " +
+                      (signed
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-brand-peach text-brand-rust")
+                    }
+                  >
+                    <span
+                      className={
+                        "size-1.5 rounded-full " +
+                        (signed ? "bg-emerald-500" : "bg-brand-orange")
+                      }
+                      aria-hidden
+                    />
+                    {signed
+                      ? "Signed / Move-in payment due"
+                      : "Awaiting tenant signature"}
+                  </span>
+                  <span className="text-sm font-semibold text-brand-navy tabular-nums">
+                    {price.format(r.rent)}
+                    <span className="font-medium text-brand-muted">/mo</span>
+                  </span>
+                </div>
+                <h3 className="mt-2 text-lg font-bold text-brand-navy">
+                  {name}
+                </h3>
+                <a
+                  className="text-sm text-brand-muted hover:underline"
+                  href={
+                    "mailto:" +
+                    encodeURIComponent(r.email).replace("%40", "@")
+                  }
+                >
+                  {r.email}
+                </a>
+              </div>
+            </div>
+          </div>
+          <div className="px-5 py-4 sm:px-6">
+            <RentalFile owner id={r._id} changed={changed} />
+          </div>
+        </section>
+      );
+    });
     return (
       <section className="space-y-5" aria-label="Owner agreement review">
         {messages}
-        {held.map((r) => (
-          <section key={r._id} className={panel}>
-            <h3 className="font-bold">
-              {r.apartmentNo} &middot; {r.email}
-            </h3>
-            <p className={muted}>
-              {r.status === "signed"
-                ? "Signed / Move-in payment due"
-                : "Awaiting tenant signature"}
-            </p>
-            <RentalFile owner id={r._id} changed={changed} />
-          </section>
-        ))}
         <AgreementQueue
           onChange={changed}
           rows={rows}
           busy={busy}
           decide={decide}
+          awaiting={held.filter((r) => r.status === "offered").length}
+          beforeList={heldCards}
         />
       </section>
     );
