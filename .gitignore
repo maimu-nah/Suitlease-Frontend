@@ -1,6 +1,5 @@
 node_modules
 dist
 .firebase
-config.bat
-.env*
 !.env.example
+config.bat
