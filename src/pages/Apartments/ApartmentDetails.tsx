@@ -123,7 +123,6 @@ function DetailPage({ id, search }: { id: string; search: string }) {
   }, [result]);
 
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
     if (!/^[a-f0-9]{24}$/i.test(id)) {
       setResult({ error: "missing" });
       return;

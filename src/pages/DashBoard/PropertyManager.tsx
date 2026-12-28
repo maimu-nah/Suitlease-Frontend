@@ -489,7 +489,7 @@ export default function PropertyManager({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [tab, setTab] = useState<"all" | "pending" | "rented" | "unassigned">(
-    "all",
+    admin ? "pending" : "all",
   );
   const [page, setPage] = useState(1);
   const [assigning, setAssigning] = useState("");
@@ -960,8 +960,8 @@ export default function PropertyManager({
                 </label>
               </div>
               {(tab === "unassigned" || tab === "all") &&
-                !data.owners.length &&
-                !!data.unassigned.length && (
+                !data.owners?.length &&
+                !!data.unassigned?.length && (
                   <p className="mt-4 text-sm text-brand-rust">
                     An approved owner is required before you can assign an
                     apartment.

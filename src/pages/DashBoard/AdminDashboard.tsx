@@ -134,24 +134,13 @@ function AdminShell({
       switchTo="/"
       switchLabel="View website"
       sidebarFooter={
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-white/45">
-            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
-            Signed in
-          </p>
-          <p className="mt-2 truncate text-sm font-semibold text-white">
-            {user?.displayName || "Administrator"}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-white/55">{user?.email || ""}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/85">
-              {roleLabel}
-            </span>
-            <span className="inline-flex rounded-full bg-brand-orange/15 px-2.5 py-1 text-[11px] font-medium text-brand-orange">
-              {access.full ? "All admin tools" : toolCount + " tools assigned"}
-            </span>
-          </div>
-        </div>
+        <>
+          <span>{roleLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {access.full ? "All admin tools" : toolCount + " tools assigned"}
+          </span>
+        </>
       }
       refresh={
         path === "profile"

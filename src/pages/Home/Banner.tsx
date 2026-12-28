@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FiArrowRight, FiDollarSign, FiLayers, FiSearch } from "react-icons/fi";
 import hero from "../../assets/Homapage/hero.jpeg";
@@ -13,15 +12,6 @@ export default function Banner() {
   const {blocks,floors} = useApartmentOptions();
   const location = useLocation();
   const managing = location.hash === "#for-owners";
-  useEffect(() => {
-    if (["#for-owners", "#how-it-works", "#agreement-trust"].includes(location.hash)) {
-      document.getElementById(location.hash.slice(1))?.scrollIntoView({
-        block: location.hash === "#how-it-works" ? "start" : "center",
-      });
-    } else if (!location.hash) {
-      window.scrollTo(0, 0);
-    }
-  }, [location]);
   const navigate = useNavigate();
 
   function search(event: React.FormEvent<HTMLFormElement>) {

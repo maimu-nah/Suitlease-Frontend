@@ -95,7 +95,6 @@ function SavedList({ embedded }: { embedded: boolean }) {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    document.documentElement.scrollTop = 0;
     const oldTitle = document.title;
     document.title = "Saved apartments | SuiteLease";
     return () => {

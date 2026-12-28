@@ -1,8 +1,8 @@
 import LoadingPage from "../Components/LoadingPage";
+import RootLayout from "./RootLayout";
 import { createBrowserRouter, Navigate, useLocation, Link } from "react-router";
 
 import MainLayout from "../pages/Layout/MainLayout";
-import Home from "../pages/Home/Home";
 import Apartments from "../pages/Apartments/Apartments";
 import Visits from "../pages/Apartments/Visits";
 import Login from "../pages/Authentication/Login";
@@ -28,8 +28,7 @@ function ApartmentRedirect() {
 const router = createBrowserRouter([
   {
     path: "/",
-    hydrateFallbackElement: <LoadingPage />,
-    element: <Home></Home>,
+    element: <RootLayout></RootLayout>,
     children: [
       {
         index: true,

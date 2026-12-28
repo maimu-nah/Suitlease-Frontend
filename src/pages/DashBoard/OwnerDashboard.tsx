@@ -1,8 +1,8 @@
 import RentalFile from "./RentalFile";
-import LoadingPage from "../../Components/LoadingPage";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
+  FiAlertCircle,
   FiCheckCircle,
   FiChevronDown,
   FiSearch,
@@ -13,12 +13,21 @@ import {
   FiFileText,
   FiDollarSign,
   FiArrowRight,
+  FiRefreshCw,
 } from "react-icons/fi";
 import { isAxiosError } from "axios";
 import { AgreementQueue } from "./AgreementRequests";
 import Workspace, { panelStyle } from "./Workspace";
 import { api } from "../../api";
 import { price } from "../Apartments/listing";
+import {
+  SkeletonBlock,
+  SkeletonCard,
+  SkeletonChart,
+  SkeletonStat,
+  SkeletonStatus,
+  SkeletonTable,
+} from "../../Components/Skeleton";
 
 const PropertyManager = lazy(() => import("./PropertyManager"));
 const views = [
@@ -96,6 +105,13 @@ export default function OwnerDashboard({ role }: { role: string }) {
       switchTo={"/dashboard/" + role}
       switchLabel="Tenant dashboard"
       refresh={view !== "properties" ? () => refresh((n) => n + 1) : undefined}
+      sidebarFooter={
+        <>
+          <span>Property owner</span>
+          <span aria-hidden="true">·</span>
+          <span>Approved owner</span>
+        </>
+      }
       action={
         view !== "properties" && (
           <Link className={primary} to="?view=properties">
@@ -106,9 +122,7 @@ export default function OwnerDashboard({ role }: { role: string }) {
     >
       {view === "properties" ? (
         <div className="min-w-0">
-          <Suspense
-            fallback={<LoadingPage embedded label="Loading properties" />}
-          >
+          <Suspense fallback={<PropertiesSkeleton />}>
             <PropertyManager />
           </Suspense>
         </div>
@@ -217,13 +231,32 @@ function Report({ view }: { view: string }) {
       {notice && <p role="status">{notice}</p>}
     </>
   );
-  if (!data)
-    return (
-      <>
-        {messages}
-        {!error && <LoadingPage embedded label="Loading your portfolio" />}
-      </>
-    );
+  if (!data) {
+    if (error)
+      return (
+        <section role="alert" className={panel + " text-center"}>
+          <FiAlertCircle
+            aria-hidden
+            className="mx-auto mb-3 size-12 rounded-2xl bg-rose-50 p-3 text-rose-700"
+          />
+          <p className="font-semibold">{error}</p>
+          <p className="mt-1 text-sm text-brand-muted">
+            Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            className={primary + " mt-4"}
+            onClick={() => {
+              setError("");
+              reload((n) => n + 1);
+            }}
+          >
+            <FiRefreshCw aria-hidden /> Try again
+          </button>
+        </section>
+      );
+    return <OwnerSkeleton view={view} />;
+  }
   const {
     summary: { months, records, receipts },
     portfolio: { units, buildings },
@@ -618,6 +651,199 @@ function Report({ view }: { view: string }) {
   );
 }
 
+function OwnerSkeleton({ view }: { view: string }) {
+  if (view === "tenants") {
+    return (
+      <SkeletonStatus label="Loading tenants…" className="space-y-5">
+        <div className={panel}>
+          <SkeletonBlock className="h-6 w-44" />
+          <SkeletonBlock className="mt-2 h-3 w-56 max-w-full" />
+        </div>
+        <SkeletonTable rows={5} />
+      </SkeletonStatus>
+    );
+  }
+  if (view === "requests") {
+    return (
+      <SkeletonStatus label="Loading agreement requests…" className="space-y-5">
+        <div className="grid grid-cols-3 gap-2 @lg:gap-4">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-brand-navy/10 bg-white p-4 shadow-sm @lg:p-5"
+            >
+              <SkeletonBlock className="size-9 rounded-xl @lg:size-12" />
+              <SkeletonBlock className="mt-3 h-3 w-20" />
+              <SkeletonBlock className="mt-2 h-7 w-10" />
+            </div>
+          ))}
+        </div>
+        {[0, 1].map((i) => (
+          <SkeletonCard key={i} lines={3} />
+        ))}
+      </SkeletonStatus>
+    );
+  }
+  return (
+    <SkeletonStatus label="Loading your portfolio…" className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <SkeletonStat key={i} />
+        ))}
+      </div>
+      <div className="grid gap-5 md:grid-cols-[1.45fr_1fr]">
+        <div className={panel}>
+          <SkeletonBlock className="h-6 w-36" />
+          <SkeletonBlock className="mt-2 h-3 w-56 max-w-full" />
+          <SkeletonChart />
+        </div>
+        <div className={panel}>
+          <SkeletonBlock className="h-6 w-32" />
+          <div className="mt-5 flex flex-wrap items-center justify-around gap-5">
+            <SkeletonBlock className="size-36 rounded-full" />
+            <div className="min-w-28 flex-1 space-y-4">
+              {[0, 1, 2].map((i) => (
+                <SkeletonBlock key={i} className="h-4 w-full" />
+              ))}
+            </div>
+          </div>
+          <SkeletonBlock className="mt-4 h-3 w-52 max-w-full" />
+        </div>
+      </div>
+      <div className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SkeletonBlock className="h-6 w-48" />
+          <SkeletonBlock className="h-4 w-16" />
+        </div>
+        <div className="mt-5 space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="flex flex-wrap items-center gap-4 border-t border-brand-line pt-5"
+            >
+              <div className="min-w-0 flex-1 basis-44 space-y-2">
+                <SkeletonBlock className="h-4 w-32 max-w-full" />
+                <SkeletonBlock className="h-3 w-44 max-w-full" />
+              </div>
+              <div className="flex-1 basis-36 space-y-2">
+                <SkeletonBlock className="h-4 w-12" />
+                <SkeletonBlock className="h-3 w-32" />
+              </div>
+              <SkeletonBlock className="h-10 w-36 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonStatus>
+  );
+}
+
+function PropertiesSkeleton() {
+  return (
+    <SkeletonStatus label="Loading properties…" className="space-y-5">
+      <div className="rounded-3xl bg-brand-navy p-6 sm:p-8">
+        <div className="size-10 animate-pulse rounded-xl bg-white/15" />
+        <div className="mt-4 h-7 w-44 max-w-full animate-pulse rounded bg-white/15" />
+        <div className="mt-2 h-4 w-64 max-w-full animate-pulse rounded bg-white/10" />
+        <div className="mt-5 flex flex-wrap gap-2">
+          <div className="h-10 w-32 rounded-full bg-white/10 motion-safe:animate-pulse" />
+          <div className="h-10 w-36 rounded-full bg-white/10 motion-safe:animate-pulse" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="rounded-2xl border border-brand-navy/10 bg-white p-4 shadow-sm"
+          >
+            <SkeletonBlock className="h-4 w-16" />
+            <SkeletonBlock className="mt-3 h-7 w-10" />
+          </div>
+        ))}
+      </div>
+      <div className={panel}>
+        <SkeletonBlock className="h-6 w-36" />
+        <div className="mt-4 space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="flex flex-wrap items-center gap-4 border-t border-brand-line pt-4"
+            >
+              <SkeletonBlock className="size-16 rounded-xl sm:size-20" />
+              <div className="min-w-0 flex-1 basis-40 space-y-2">
+                <SkeletonBlock className="h-4 w-40 max-w-full" />
+                <SkeletonBlock className="h-3 w-32" />
+              </div>
+              <SkeletonBlock className="h-9 w-24 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonStatus>
+  );
+}
+
+function IncomeSkeleton() {
+  return (
+    <SkeletonStatus label="Loading rental income…" className="space-y-5">
+      <div className="grid gap-5 @3xl:grid-cols-[1fr_1.55fr]">
+        <div className="rounded-3xl bg-brand-navy p-6">
+          <div className="h-4 w-44 max-w-full animate-pulse rounded bg-white/15" />
+          <div className="mt-4 h-9 w-40 max-w-full animate-pulse rounded bg-white/15" />
+          <div className="mt-8 h-4 w-40 max-w-full animate-pulse rounded bg-white/10" />
+          <div className="mt-3 h-2 w-full animate-pulse rounded-full bg-white/15" />
+          <div className="mt-6 h-4 w-28 animate-pulse rounded bg-white/10" />
+        </div>
+        <div className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SkeletonBlock className="h-6 w-40" />
+            <SkeletonBlock className="h-5 w-24" />
+          </div>
+          <SkeletonBlock className="mt-2 h-3 w-56 max-w-full" />
+          <div className="mt-5 grid grid-cols-6 gap-2">
+            {[64, 78, 58, 88, 70, 84].map((height, i) => (
+              <div
+                key={i}
+                className="flex h-36 flex-col items-center justify-end border-b border-brand-line"
+              >
+                <SkeletonBlock className="mb-2 h-3 w-10" />
+                <SkeletonBlock
+                  className="w-3/5 max-w-10 rounded-t-md"
+                  style={{ height }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <SkeletonBlock className="h-6 w-36" />
+            <SkeletonBlock className="h-3 w-44" />
+          </div>
+          <SkeletonBlock className="h-10 w-full rounded-xl @3xl:w-72" />
+        </div>
+        <div className="mt-5 space-y-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 border-t border-brand-line pt-4"
+            >
+              <SkeletonBlock className="hidden size-10 shrink-0 rounded-xl @lg:block" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <SkeletonBlock className="h-3.5 w-32 max-w-full" />
+                <SkeletonBlock className="h-3 w-40 max-w-full" />
+              </div>
+              <SkeletonBlock className="h-4 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </SkeletonStatus>
+  );
+}
+
 function TenantDirectory({
   leases,
   receipts,
@@ -854,6 +1080,7 @@ function RentalIncome() {
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(8);
+  const [revision, reload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -866,15 +1093,32 @@ function RentalIncome() {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, []);
+  }, [revision]);
 
   if (failed)
     return (
-      <p className={panel} role="alert">
-        Unable to load rental income. Refresh the dashboard to try again.
-      </p>
+      <section role="alert" className={panel + " text-center"}>
+        <FiAlertCircle
+          aria-hidden
+          className="mx-auto mb-3 size-12 rounded-2xl bg-rose-50 p-3 text-rose-700"
+        />
+        <p className="font-semibold">Unable to load rental income.</p>
+        <p className="mt-1 text-sm text-brand-muted">
+          Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          className={primary + " mt-4"}
+          onClick={() => {
+            setFailed(false);
+            reload((n) => n + 1);
+          }}
+        >
+          <FiRefreshCw aria-hidden /> Try again
+        </button>
+      </section>
     );
-  if (!report) return <LoadingPage embedded label="Loading rental income" />;
+  if (!report) return <IncomeSkeleton />;
 
   const { months, records, receipts } = report;
   const leases = new Map(

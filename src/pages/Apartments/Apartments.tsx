@@ -5,6 +5,7 @@ import { publicApi } from "../../api";
 import type { ApartmentResponse } from "../../types";
 import { ApartmentCard } from "./ApartmentCard";
 import { useApartmentOptions } from "./options";
+import { prefersReducedMotion, instantScrollTo } from "../../utils/scroll";
 
 const limit = 6;
 const control = "mt-2 block h-11 w-full min-w-0 rounded-lg border border-brand-line bg-white px-3 text-base font-normal text-brand-navy outline-none focus:border-brand-rust focus:ring-2 focus:ring-brand-peach";
@@ -147,7 +148,11 @@ function Catalog() {
 
   function go(page: number) {
     update("page", page === 1 ? "" : String(page));
-    results.current?.scrollIntoView({ block: "start" });
+    if (prefersReducedMotion()) {
+      instantScrollTo(0); // simplified: scroll container top; actual scroll-mt is internal
+    } else {
+      results.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   return (

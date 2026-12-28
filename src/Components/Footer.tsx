@@ -1,6 +1,7 @@
 ﻿import { Link } from "react-router";
 import { FiArrowUp, FiFacebook, FiMail, FiMapPin, FiPhone } from "react-icons/fi";
 import useAuth from "../hooks/useAuth";
+import { smoothScrollTo } from "../utils/scroll";
 import BrandLogo from "./BrandLogo";
 
 const email = import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "hello@suitlease.example";
@@ -84,7 +85,7 @@ export default function Footer() {
               </>
             ))}
             <button type="button" className="flex min-h-10 cursor-pointer items-center gap-2 hover:text-white"
-              onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}>
+              onClick={() => smoothScrollTo(0)}>
               Back to top <FiArrowUp aria-hidden="true" className={icon} />
             </button>
           </div>
